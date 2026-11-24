@@ -1,0 +1,16 @@
+{
+  "name": "muhinzialert-ussd-backend",
+  "version": "1.0.0",
+  "description": "MuhinziAlert Africa's Talking USSD (*384*25#) & SMS Backend synced with Firebase",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "rwanda": "^3.0.4"
+  }
+}

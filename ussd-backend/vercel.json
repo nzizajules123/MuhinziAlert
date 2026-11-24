@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/ussd", "destination": "/api/ussd" },
+    { "source": "/health", "destination": "/api/ussd" }
+  ]
+}

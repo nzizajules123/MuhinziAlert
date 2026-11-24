@@ -1,0 +1,455 @@
+import { getCropDisplayName } from '@/constants/i18n';
+import { computeFarmTelemetry } from '@/services/climateIntelligence';
+import { ChatMessage, FarmProfile, WeatherData } from '@/types/app';
+
+// Verified live Gemini models with automatic failover on transient 503 spikes
+const GEMINI_MODELS = [
+  'gemini-flash-latest',
+  'gemini-3.1-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.8-flash',
+];
+
+export function isGeminiConfigured(): boolean {
+  return Boolean(process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim());
+}
+
+function formatForecastForAi(weather: WeatherData): string {
+  return weather.forecast
+    .map(
+      (d) =>
+        `${d.dayLabel} (${d.date}): ${d.rainChance}% rain (${d.rainMm}mm), ${d.tempMin}-${d.tempMax}°C`
+    )
+    .join('; ');
+}
+
+function buildRichSystemContext(profile: FarmProfile, weather: WeatherData): string {
+  const telemetry = computeFarmTelemetry(profile.district, weather, profile.language);
+  const languageName =
+    profile.language === 'rw'
+      ? 'Kinyarwanda'
+      : profile.language === 'fr'
+        ? 'French'
+        : 'English';
+  const readableCrops = profile.crops
+    .map((c) => getCropDisplayName(c, profile.language))
+    .join(', ');
+
+  return (
+    `You are MuhinziAlert AI, an advanced, friendly agronomy, climate, and smart-farming advisor for Rwandan farmers. ` +
+    `Always respond in ${languageName}. Give clear, practical, structured advice tailored to the farmer's exact microclimate and crops. ` +
+    `Keep answers concise (3–5 sentences or short bullet points) and easy to understand or listen to aloud. ` +
+    `FARMER PROFILE: Province=${profile.province}, District=${profile.district}, Sector=${profile.sector}, Cell=${profile.cell || ''}, Village=${profile.village || ''}. ` +
+    `Crops grown=${readableCrops}. ` +
+    `CLIMATE & AGRO-ECOLOGICAL ZONE: ${telemetry.zone.name.en} (${telemetry.zone.altitude}), Soil=${telemetry.zone.soilType.en}, ` +
+    `Current Rwanda Season=${telemetry.seasonName}, Soil Moisture=${telemetry.soilMoistureLabel} (${telemetry.cumulativeRainMm}mm 7-day rain), ` +
+    `Disease/Blight Risk=${telemetry.diseaseRiskLabel}, Planting Readiness Score=${telemetry.plantingScore}/100. ` +
+    `LIVE METEO DATA: Today ${weather.temperature}°C, ${weather.rainChance}% rain (${weather.rainMm}mm), ${weather.conditionLabel}. ` +
+    `7-day forecast: ${formatForecastForAi(weather)}.`
+  );
+}
+
+interface GeminiContentTurn {
+  role: 'user' | 'model';
+  parts: ({ text: string } | { inline_data: { mime_type: string; data: string } })[];
+}
+
+async function callGeminiContents(
+  systemInstruction: string,
+  contents: GeminiContentTurn[],
+  maxOutputTokens = 420
+): Promise<{ text: string; model: string } | null> {
+  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return null;
+  }
+
+  const payload = {
+    system_instruction: {
+      parts: [{ text: systemInstruction }],
+    },
+    contents,
+    generationConfig: {
+      temperature: 0.5,
+      maxOutputTokens,
+    },
+  };
+
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 14000);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        continue;
+      }
+
+      const data = await res.json();
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (reply) {
+        return { text: reply, model };
+      }
+    } catch {
+      // try next model in waterfall
+    }
+  }
+
+  return null;
+}
+
+export function buildMeteoExplanation(profile: FarmProfile, weather: WeatherData): {
+  headline: string;
+  body: string;
+  fullText: string;
+} {
+  const { district, language } = profile;
+  const { rainChance, rainMm, steadyRainDays } = weather;
+  const primaryCrop = getCropDisplayName(profile.crops[0] ?? 'beans', language);
+
+  if (language === 'rw') {
+    const headline = `Icyo imvura ya ${rainChance}% (${rainMm}mm) isobanuye:`;
+    const body = `Hateganyijwe imvura yoroheje kandi iringaniye muri ${district} mu minsi ${steadyRainDays} iri imbere. Ubuhehere bw'ubutaka ni bwiza ku gutera ${primaryCrop.toLowerCase()} nta mbuto zitwawe n'amazi.`;
+    return { headline, body, fullText: `${headline} ${body}` };
+  }
+
+  if (language === 'fr') {
+    const headline = `Ce que signifie ${rainChance}% de pluie (${rainMm}mm) :`;
+    const body = `Attendez-vous à des averses régulières à ${district} pendant les ${steadyRainDays} prochains jours. L'humidité du sol est idéale pour planter ${primaryCrop.toLowerCase()} sans lessivage des graines.`;
+    return { headline, body, fullText: `${headline} ${body}` };
+  }
+
+  const headline = `What ${rainChance}% Rain (${rainMm}mm) means:`;
+  const body = `Expect steady, gentle showers in ${district} over the next ${steadyRainDays} days. Soil moisture is ideal for planting ${primaryCrop.toLowerCase()} without seed washout.`;
+  return { headline, body, fullText: `${headline} ${body}` };
+}
+
+function getSmartFallbackReply(
+  question: string,
+  profile: FarmProfile,
+  weather: WeatherData
+): string {
+  const q = question.toLowerCase();
+  const { district, sector, language } = profile;
+  const { temperature, rainChance, rainMm, steadyRainDays } = weather;
+  const telemetry = computeFarmTelemetry(district, weather, language);
+  const cropList = profile.crops.map((c) => getCropDisplayName(c, language)).join(', ');
+
+  if (language === 'rw') {
+    if (q.includes('idea') || q.includes('ibitekerezo') || q.includes('inyungu') || q.includes('vanga')) {
+      return `Ibitekerezo 3 by'ubuhinzi muri ${district} (${telemetry.zone.name.rw}): 1) Vanga ibishyimbo bishisha n'ibigori kugira ngo ubutaka burusheho kurumbuka. 2) Koresha isaso y'ibyatsi ku ${cropList} irinda ubuhehere. 3) Siba imiringoti ikikije umurima ifata amazi y'imvura (${telemetry.cumulativeRainMm}mm mu minsi 7).`;
+    }
+    if (q.includes('climate') || q.includes('ikirere') || q.includes('ubutaka') || q.includes('soil')) {
+      return `${district} iri mu gace ka ${telemetry.zone.name.rw} (${telemetry.zone.altitude}) gafite ${telemetry.zone.soilType.rw}. Muri iki gihembwe (${telemetry.seasonName}), ubuhehere ni ${telemetry.soilMoistureLabel} (${telemetry.cumulativeRainMm}mm mu minsi 7) kandi igipimo cyo gutera ni ${telemetry.plantingScore}/100.`;
+    }
+    if (q.includes('indwara') || q.includes('pest') || q.includes('blight') || q.includes('ibyonnyi')) {
+      return `Ibyago by'indwara muri ${sector} ubu ni ${telemetry.diseaseRiskLabel}. Kubera imvura ya ${rainChance}% na ${temperature}°C, genzura amababi buri gitondo wirinde mubabaro kandi ubagare kare.`;
+    }
+    return `Muri ${sector} (${telemetry.zone.name.rw}), uyu munsi ni mwiza ku ${cropList}. Iteganyagihe ryerekana iminsi ${steadyRainDays} y'imvura (${rainMm}mm, ${rainChance}%) na ${temperature}°C. Igipimo cyo gutera ni ${telemetry.plantingScore}/100.`;
+  }
+
+  if (language === 'fr') {
+    if (q.includes('idée') || q.includes('idea') || q.includes('rendement')) {
+      return `3 idées agricoles pour ${district} (${telemetry.zone.name.fr}) : 1) Associez haricots grimpants et maïs pour enrichir l'azote du sol. 2) Appliquez du paillage organique sur ${cropList}. 3) Creusez des rigoles de rétention pour capter les ${telemetry.cumulativeRainMm}mm prévus cette semaine.`;
+    }
+    if (q.includes('climat') || q.includes('sol')) {
+      return `${district} appartient à la zone ${telemetry.zone.name.fr} (${telemetry.zone.altitude}), sol : ${telemetry.zone.soilType.fr}. Saison actuelle : ${telemetry.seasonName}, humidité ${telemetry.soilMoistureLabel}, score de semis ${telemetry.plantingScore}/100.`;
+    }
+    return `À ${sector} (${telemetry.zone.name.fr}), les conditions sont bonnes pour ${cropList} : ${steadyRainDays} jours de pluie (${rainMm}mm) et ${temperature}°C.`;
+  }
+
+  if (q.includes('idea') || q.includes('income') || q.includes('intercrop') || q.includes('rotation')) {
+    return `3 high-impact farm ideas for ${sector} (${telemetry.zone.name.en}): 1) Intercrop climbing beans with maize to naturally fix nitrogen and double land output. 2) Add mulch around ${cropList} to conserve soil moisture and block splash erosion. 3) Dig contour trenches to harvest the ${telemetry.cumulativeRainMm}mm of rain expected this week.`;
+  }
+  if (q.includes('climate') || q.includes('zone') || q.includes('soil')) {
+    return `${district} is in Rwanda's ${telemetry.zone.name.en} (${telemetry.zone.altitude}) with ${telemetry.zone.soilType.en}. Current season: ${telemetry.seasonName}. 7-day rainfall is ${telemetry.cumulativeRainMm}mm (${telemetry.soilMoistureLabel} soil moisture) with a ${telemetry.plantingScore}/100 planting readiness score.`;
+  }
+  if (q.includes('pest') || q.includes('disease') || q.includes('blight')) {
+    return `Current disease & pest risk in ${sector} is ${telemetry.diseaseRiskLabel} (${temperature}°C, ${rainChance}% rain). Inspect lower leaves early after humid mornings for late blight or leaf spots, space rows for airflow, and clear standing water.`;
+  }
+  if (q.includes('fertilizer') || q.includes('compost')) {
+    return `In ${sector} (${district}), apply organic compost or basal NPK for ${cropList} right before gentle showers (${rainMm}mm). Avoid applying before heavy storms (>25mm) so nutrients stay in the root zone.`;
+  }
+
+  return `In ${sector} (${telemetry.zone.name.en}), today is a ${telemetry.plantingVerdict.toLowerCase()} window (${telemetry.plantingScore}/100) for ${cropList}. Live Meteo shows ${steadyRainDays} rainy days (${rainMm}mm today, ${rainChance}% chance) and ${temperature}°C.`;
+}
+
+export async function askGeminiFarmAdvisor(
+  question: string,
+  profile: FarmProfile,
+  weather: WeatherData,
+  history: ChatMessage[] = []
+): Promise<{ text: string; poweredByGemini: boolean }> {
+  const systemInstruction = buildRichSystemContext(profile, weather);
+
+  // Include up to last 6 turns of conversation memory so Gemini tracks context naturally
+  const recentTurns: GeminiContentTurn[] = history.slice(-6).map((m) => ({
+    role: m.role === 'user' ? 'user' : 'model',
+    parts: [{ text: m.text }],
+  }));
+
+  recentTurns.push({
+    role: 'user',
+    parts: [{ text: question }],
+  });
+
+  const result = await callGeminiContents(systemInstruction, recentTurns, 420);
+  if (result) {
+    return { text: result.text, poweredByGemini: true };
+  }
+
+  return {
+    text: getSmartFallbackReply(question, profile, weather),
+    poweredByGemini: false,
+  };
+}
+
+export interface SmartFarmIdea {
+  id: string;
+  title: string;
+  tag: string;
+  description: string;
+  prompt: string;
+}
+
+export function getClimateSmartIdeas(
+  profile: FarmProfile,
+  weather: WeatherData
+): SmartFarmIdea[] {
+  const telemetry = computeFarmTelemetry(profile.district, weather, profile.language);
+  const primaryCrop = getCropDisplayName(profile.crops[0] ?? 'beans', profile.language);
+
+  if (profile.language === 'rw') {
+    return [
+      {
+        id: 'climate-brief',
+        title: `Isesengura ry'Ikirere (${telemetry.zone.name.rw})`,
+        tag: telemetry.seasonName,
+        description: `Ubuhehere: ${telemetry.soilMoistureLabel} • Igipimo: ${telemetry.plantingScore}/100`,
+        prompt: `Sobanura neza ikirere n'ubutaka bya ${profile.sector} muri ${profile.district} n'icyo nakora ku bihingwa byanjye muri iki cyumweru.`,
+      },
+      {
+        id: 'smart-ideas',
+        title: `Ibitekerezo 3 byongera umusaruro wa ${primaryCrop}`,
+        tag: 'AI Ideas',
+        description: `Uko wavanga ibihingwa, ukabika amazi kandi ukongera inyungu.`,
+        prompt: `Mpa ibitekerezo 3 bishya kandi byizewe byakongera umusaruro n'inyungu ku murima wanjye muri ${profile.district}.`,
+      },
+      {
+        id: 'pest-radar',
+        title: `Isuzuma ry'Indwara n'Ibyonnyi`,
+        tag: telemetry.diseaseRiskLabel,
+        description: `Reba indwara ziterwa n'imvura ya ${weather.rainChance}% n'uko wazirinda.`,
+        prompt: `Ni izihe ndwara cyangwa ibyonnyi bishobora gufata ibihingwa byanjye muri ${profile.sector} bitewe n'imvura iriho, kandi nabirinda nte?`,
+      },
+    ];
+  }
+
+  if (profile.language === 'fr') {
+    return [
+      {
+        id: 'climate-brief',
+        title: `Diagnostic Climat (${telemetry.zone.name.fr})`,
+        tag: telemetry.seasonName,
+        description: `Humidité : ${telemetry.soilMoistureLabel} • Score : ${telemetry.plantingScore}/100`,
+        prompt: `Identifie le microclimat et le sol de ${profile.sector} (${profile.district}) et conseille mes actions de la semaine.`,
+      },
+      {
+        id: 'smart-ideas',
+        title: `3 Idées Rentables pour ${primaryCrop}`,
+        tag: 'Idées IA',
+        description: `Associations culturales, paillage et gestion de l'eau adaptés à votre zone.`,
+        prompt: `Donne-moi 3 idées agricoles innovantes et pratiques pour augmenter le rendement de ma ferme à ${profile.district}.`,
+      },
+      {
+        id: 'pest-radar',
+        title: `Radar Maladies & Ravageurs`,
+        tag: telemetry.diseaseRiskLabel,
+        description: `Évaluez les risques liés à ${weather.rainChance}% de pluie cette semaine.`,
+        prompt: `Quels risques de maladies ou ravageurs menacent mes cultures à ${profile.sector} avec cette météo, et comment les prévenir ?`,
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'climate-brief',
+      title: `Climate & Soil Diagnosis`,
+      tag: telemetry.zone.name.en,
+      description: `Soil: ${telemetry.soilMoistureLabel} • Score: ${telemetry.plantingScore}/100`,
+      prompt: `Identify the exact climate zone, soil conditions, and best farming actions for ${profile.sector}, ${profile.district} this week.`,
+    },
+    {
+      id: 'smart-ideas',
+      title: `3 High-Yield Farm Ideas`,
+      tag: 'Smart Ideas',
+      description: `Intercropping, water harvesting & profit tips for ${primaryCrop}.`,
+      prompt: `Give me 3 smart, practical farming ideas to boost yield and income for my crops in ${profile.district} right now.`,
+    },
+    {
+      id: 'pest-radar',
+      title: `Pest & Blight Risk Radar`,
+      tag: `${telemetry.diseaseRiskLabel} Risk`,
+      description: `Check weather-driven crop disease threats at ${weather.temperature}°C & ${weather.rainChance}% rain.`,
+      prompt: `Analyze current pest and disease risks for my crops in ${profile.sector} based on today's ${weather.temperature}°C and ${weather.rainChance}% rain forecast, and how to prevent them.`,
+    },
+  ];
+}
+
+export interface AiCropMeteoAnalysis {
+  summary: string;
+  tips: string[];
+  poweredByGemini: boolean;
+}
+
+export async function analyzeCropWithMeteo(
+  cropId: string,
+  profile: FarmProfile,
+  weather: WeatherData
+): Promise<AiCropMeteoAnalysis> {
+  const cropName = getCropDisplayName(cropId, profile.language);
+  const languageName =
+    profile.language === 'rw'
+      ? 'Kinyarwanda'
+      : profile.language === 'fr'
+        ? 'French'
+        : 'English';
+
+  const systemInstruction =
+    buildRichSystemContext(profile, weather) +
+    ` Respond ONLY in valid JSON with keys "summary" (1-2 short sentences) and "tips" (array of exactly 3 short actionable bullet strings) in ${languageName}. No markdown fences.`;
+
+  const userPrompt = `Analyze growing "${cropName}" right now in ${profile.sector}, ${profile.district}. Tell the farmer what to do this week (planting depth/spacing, rain/drainage action, soil/pest care).`;
+
+  const result = await callGeminiContents(
+    systemInstruction,
+    [{ role: 'user', parts: [{ text: userPrompt }] }],
+    360
+  );
+
+  if (result?.text) {
+    try {
+      const cleaned = result.text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleaned) as { summary?: string; tips?: string[] };
+      if (parsed.summary && Array.isArray(parsed.tips) && parsed.tips.length > 0) {
+        return {
+          summary: parsed.summary,
+          tips: parsed.tips.slice(0, 3),
+          poweredByGemini: true,
+        };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (profile.language === 'rw') {
+    return {
+      summary: `Muri ${profile.district}, ubushyuhe bwa ${weather.temperature}°C n'imvura ya ${weather.rainChance}% (${weather.rainMm}mm) birabereye kwita kuri ${cropName}.`,
+      tips: [
+        `Tegura ubutaka neza kandi usibe imiringoti irinda ${cropName} amazi menshi.`,
+        `Shyiramo ifumbire y'imborera ubutaka bukiri buhehereye nyuma y'imvura.`,
+        `Genzura ibibabi n'ibyonnyi buri gitondo mu minsi ${weather.steadyRainDays} y'imvura.`,
+      ],
+      poweredByGemini: false,
+    };
+  }
+
+  if (profile.language === 'fr') {
+    return {
+      summary: `À ${profile.district}, ${weather.temperature}°C et ${weather.rainChance}% de pluie (${weather.rainMm}mm) offrent de bonnes conditions pour ${cropName}.`,
+      tips: [
+        `Dégagez les rigoles de drainage autour de vos plants de ${cropName}.`,
+        `Appliquez du compost organique tant que le sol reste humide.`,
+        `Surveillez les maladies fongiques après les ${weather.steadyRainDays} jours pluvieux.`,
+      ],
+      poweredByGemini: false,
+    };
+  }
+
+  return {
+    summary: `In ${profile.district}, ${weather.temperature}°C and ${weather.rainChance}% rain (${weather.rainMm}mm) create favorable soil moisture for ${cropName} over the next ${weather.steadyRainDays} days.`,
+    tips: [
+      `Prepare loose, well-drained soil beds for ${cropName} while moisture is steady.`,
+      `Apply organic compost before the heaviest rain day to boost root growth.`,
+      `Clear drainage channels and inspect leaves for fungal spots after humid mornings.`,
+    ],
+    poweredByGemini: false,
+  };
+}
+
+export interface VoiceAiResult {
+  transcript: string;
+  reply: string;
+  poweredByGemini: boolean;
+}
+
+export async function askGeminiWithVoice(
+  audioBase64: string,
+  mimeType: string,
+  profile: FarmProfile,
+  weather: WeatherData
+): Promise<VoiceAiResult> {
+  const languageName =
+    profile.language === 'rw'
+      ? 'Kinyarwanda'
+      : profile.language === 'fr'
+        ? 'French'
+        : 'English';
+
+  const systemInstruction =
+    buildRichSystemContext(profile, weather) +
+    ` Listen to the farmer's voice audio and respond ONLY in valid JSON with keys "transcript" (what the farmer said) ` +
+    `and "reply" (a concise 2-3 sentence spoken answer in ${languageName}, plain text with no markdown or bullets).`;
+
+  if (audioBase64) {
+    const result = await callGeminiContents(
+      systemInstruction,
+      [
+        {
+          role: 'user',
+          parts: [
+            { inline_data: { mime_type: mimeType, data: audioBase64 } },
+            {
+              text: `Transcribe the farmer's voice and answer in ${languageName} as JSON {"transcript": "...", "reply": "..."}.`,
+            },
+          ],
+        },
+      ],
+      340
+    );
+
+    if (result?.text) {
+      try {
+        const cleaned = result.text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const parsed = JSON.parse(cleaned) as { transcript?: string; reply?: string };
+        if (parsed.reply) {
+          return {
+            transcript: parsed.transcript || '🎤 Voice question',
+            reply: parsed.reply,
+            poweredByGemini: true,
+          };
+        }
+      } catch {
+        return {
+          transcript: '🎤 Voice question',
+          reply: result.text,
+          poweredByGemini: true,
+        };
+      }
+    }
+  }
+
+  return {
+    transcript: '🎤 Voice question',
+    reply: getSmartFallbackReply('planting advice today', profile, weather),
+    poweredByGemini: false,
+  };
+}
