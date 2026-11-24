@@ -1,5 +1,5 @@
 /**
- * MuhinziAlert USSD Webhook Handler (*384*25#)
+ * MuhinziAlert USSD Webhook Handler (*384*7507#)
  * Compatible with Africa's Talking / MTN / Airtel USSD Gateways + Firebase Admin SDK.
  *
  * Uses the `rwanda` npm package so USSD farmers have access to ALL 5 Provinces,
@@ -123,7 +123,7 @@ async function handleUssdRequest(db, body, options = {}) {
 
     if (parts.length === 0) {
       return (
-        `CON MuhinziAlert (*384*25#)\n` +
+        `CON MuhinziAlert (*384*7507#)\n` +
         `${farmer.district} - ${farmer.sector} (${farmer.village || farmer.cell || ''})\n` +
         `1. Iteganyagihe / Today's Weather\n` +
         `2. Inama zo gutera / Planting Tips\n` +

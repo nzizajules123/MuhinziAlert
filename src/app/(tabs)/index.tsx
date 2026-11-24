@@ -75,7 +75,7 @@ export default function HomeDashboardScreen() {
   };
 
   const handleDialUssd = () => {
-    const encoded = encodeURIComponent('*384*25#');
+    const encoded = encodeURIComponent('*384*7507#');
     Linking.openURL(`tel:${encoded}`);
   };
 
@@ -184,7 +184,7 @@ export default function HomeDashboardScreen() {
           <Grip size={22} color={Colors.primary} strokeWidth={2.2} />
           <Text style={styles.ussdText}>
             {dict.noInternetDial}{' '}
-            <Text style={styles.ussdCode}>*384*25#</Text> {dict.onAnyPhone}
+            <Text style={styles.ussdCode}>*384*7507#</Text> {dict.onAnyPhone}
           </Text>
         </Pressable>
       </ScrollView>

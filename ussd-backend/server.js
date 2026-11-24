@@ -108,12 +108,12 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
 
-  if (req.method === 'GET' && url === '/health') {
+  if (req.method === 'GET' && (url === '/health' || url === '/')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
         ok: true,
-        service: 'MuhinziAlert Africa\'s Talking USSD & SMS Server',
+        service: "MuhinziAlert Africa's Talking USSD (*384*7507#) & SMS Server",
         username: process.env.AFRICASTALKING_USERNAME || 'sandbox',
         firebaseProject: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'memory',
       })
@@ -121,8 +121,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Africa's Talking USSD Callback URL
-  if (req.method === 'POST' && url === '/ussd') {
+  // Africa's Talking USSD Callback URL (accepts both POST / and POST /ussd)
+  if (req.method === 'POST' && (url === '/' || url === '/ussd')) {
     try {
       const raw = await readBody(req);
       const contentType = req.headers['content-type'] || '';
