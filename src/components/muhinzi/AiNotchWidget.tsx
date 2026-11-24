@@ -102,7 +102,7 @@ export function AiNotchWidget() {
           style={({ pressed }) => [styles.askBtn, pressed && styles.pressed]}
           onPress={() => {
             setNotchExpanded(false);
-            router.push('/(tabs)/advisor');
+            router.push('/advisor');
           }}>
           <Text style={styles.askBtnText}>{dict.askAi}</Text>
         </Pressable>

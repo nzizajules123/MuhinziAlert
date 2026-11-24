@@ -1,13 +1,14 @@
 import {
-  Clock,
   CloudLightning,
   Droplet,
   MessageSquareText,
   RefreshCw,
+  Smartphone,
+  TriangleAlert,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -20,10 +21,37 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AiFab } from '@/components/muhinzi/AiFab';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
-import { Colors } from '@/constants/colors';
+import {
+  Card,
+  IconBadge,
+  Pill,
+  ScalePressable,
+  SectionHeader,
+  TONE_COLORS,
+  Tone,
+} from '@/components/ui/primitives';
+import { Colors, Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { AlertSeverity } from '@/types/app';
+
+const SEVERITY_TONE: Record<AlertSeverity, Tone> = {
+  danger: 'danger',
+  warning: 'warn',
+  info: 'info',
+};
+
+function SeverityIcon({ severity, size = 20 }: { severity: AlertSeverity; size?: number }) {
+  const color = TONE_COLORS[SEVERITY_TONE[severity]].fg;
+  switch (severity) {
+    case 'danger':
+      return <CloudLightning size={size} color={color} strokeWidth={2.2} />;
+    case 'info':
+      return <Droplet size={size} color={color} fill={color} strokeWidth={2} />;
+    case 'warning':
+      return <TriangleAlert size={size} color={color} strokeWidth={2.2} />;
+  }
+}
 
 export default function AlertsScreen() {
   const {
@@ -33,10 +61,18 @@ export default function AlertsScreen() {
     isLoadingWeather,
     refreshWeatherAndAlerts,
     updateProfile,
+    markAlertsSeen,
   } = useApp();
   const dict = t(profile.language);
 
-  const [phone, setPhone] = useState(profile.phoneNumber || '+250 788 412 090');
+  // Opening this tab marks alerts as read, which lowers the app-icon badge.
+  useFocusEffect(
+    useCallback(() => {
+      markAlertsSeen();
+    }, [markAlertsSeen])
+  );
+
+  const [phone, setPhone] = useState(profile.phoneNumber || '');
   const [smsEnabled, setSmsEnabled] = useState(profile.smsEnabled);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
@@ -51,31 +87,22 @@ export default function AlertsScreen() {
     setSyncMessage(res.synced ? dict.smsSaved : `${dict.smsSaved} (offline cache)`);
   };
 
-  const getAccentColor = (severity: AlertSeverity) => {
-    switch (severity) {
-      case 'danger':
-        return Colors.danger;
-      case 'info':
-        return Colors.info;
-      case 'warning':
-        return Colors.warning;
-    }
+  const severityLabel: Record<AlertSeverity, string> = {
+    danger: dict.severityDanger,
+    warning: dict.severityWarning,
+    info: dict.severityInfo,
   };
 
-  const renderAlertIcon = (severity: AlertSeverity) => {
-    switch (severity) {
-      case 'danger':
-        return <CloudLightning size={22} color={Colors.danger} strokeWidth={2.2} />;
-      case 'info':
-        return <Droplet size={22} color={Colors.info} fill={Colors.info} strokeWidth={2} />;
-      case 'warning':
-        return <Clock size={22} color={Colors.warning} strokeWidth={2.2} />;
-    }
-  };
+  const counts: { severity: AlertSeverity; count: number }[] = (
+    ['danger', 'warning', 'info'] as AlertSeverity[]
+  ).map((severity) => ({
+    severity,
+    count: alerts.filter((a) => a.severity === severity).length,
+  }));
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <TopHeader />
+      <TopHeader title={dict.alertsAndSmsSync} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -87,21 +114,72 @@ export default function AlertsScreen() {
             tintColor={Colors.primary}
           />
         }>
-        <Text style={styles.pageTitle}>{dict.alertsAndSmsSync}</Text>
+        {/* Severity summary */}
+        <View style={styles.summaryRow}>
+          {counts.map(({ severity, count }) => {
+            const tone = TONE_COLORS[SEVERITY_TONE[severity]];
+            return (
+              <View key={severity} style={[styles.summaryCard, { backgroundColor: tone.bg }]}>
+                <SeverityIcon severity={severity} size={18} />
+                <Text style={[styles.summaryCount, { color: tone.fg }]}>{count}</Text>
+                <Text style={[styles.summaryLabel, { color: tone.fg }]} numberOfLines={1}>
+                  {severityLabel[severity]}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
 
-        {/* Last updated sync pill */}
-        <Pressable
-          style={({ pressed }) => [styles.syncPill, pressed && styles.pressed]}
-          onPress={refreshWeatherAndAlerts}>
+        {/* Last updated */}
+        <ScalePressable
+          style={styles.syncPill}
+          onPress={refreshWeatherAndAlerts}
+          accessibilityRole="button">
           <RefreshCw size={14} color={Colors.primary} strokeWidth={2.4} />
           <Text style={styles.syncPillText}>
             {dict.lastUpdated} {weather.lastUpdated}
           </Text>
-        </Pressable>
+        </ScalePressable>
 
-        {/* SMS Sync Card */}
-        <View style={styles.smsCard}>
+        {/* Alerts list */}
+        <SectionHeader
+          title={dict.recentAlerts}
+          meta={dict.activeAlerts.replace('{n}', String(alerts.length))}
+        />
+        <View style={[styles.alertList, styles.flushTop]}>
+          {alerts.map((item) => {
+            const tone = SEVERITY_TONE[item.severity];
+            return (
+              <Card key={item.id} padded={false} style={styles.alertCard}>
+                <View style={[styles.accentBar, { backgroundColor: TONE_COLORS[tone].fg }]} />
+                <View style={styles.alertContent}>
+                  <View style={styles.alertHead}>
+                    <IconBadge tone={tone} size={42}>
+                      <SeverityIcon severity={item.severity} />
+                    </IconBadge>
+                    <View style={styles.alertHeadText}>
+                      <Text style={styles.alertTitle} numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                      <View style={styles.alertMetaRow}>
+                        <Pill label={severityLabel[item.severity]} tone={tone} />
+                        <Text style={styles.alertTime}>{item.timeLabel}</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={styles.alertMessage}>{item.message}</Text>
+                </View>
+              </Card>
+            );
+          })}
+        </View>
+
+        {/* SMS settings */}
+        <Card style={styles.smsCard}>
           <View style={styles.smsHeaderRow}>
+            <IconBadge tone="good" size={44}>
+              <MessageSquareText size={21} color={Colors.primary} strokeWidth={2.2} />
+            </IconBadge>
             <View style={styles.smsTextWrap}>
               <Text style={styles.smsTitle}>{dict.receiveWeeklySms}</Text>
               <Text style={styles.smsSub}>{dict.getFreeRainTexts}</Text>
@@ -109,54 +187,30 @@ export default function AlertsScreen() {
             <Switch
               value={smsEnabled}
               onValueChange={handleToggleSms}
-              trackColor={{ false: '#CBD2C9', true: Colors.primary }}
+              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
               thumbColor={Colors.textWhite}
             />
           </View>
 
+          <View style={styles.divider} />
+
           <Text style={styles.phoneLabel}>{dict.phoneNumberLabel}</Text>
           <View style={styles.phoneInputWrap}>
-            <MessageSquareText size={19} color={Colors.textSecondary} strokeWidth={2} />
+            <Smartphone size={18} color={Colors.textSecondary} strokeWidth={2} />
             <TextInput
               value={phone}
               onChangeText={setPhone}
               onBlur={handlePhoneBlur}
               onSubmitEditing={handlePhoneBlur}
               keyboardType="phone-pad"
-              placeholder="+250 788 412 090"
+              placeholder="+250 7XX XXX XXX"
               placeholderTextColor={Colors.textMuted}
               style={styles.phoneInput}
             />
           </View>
 
-          {syncMessage && <Text style={styles.syncBadge}>{syncMessage}</Text>}
-        </View>
-
-        {/* Recent Alerts */}
-        <Text style={styles.sectionTitle}>{dict.recentAlerts}</Text>
-
-        <View style={styles.alertList}>
-          {alerts.map((item) => {
-            const accent = getAccentColor(item.severity);
-            return (
-              <View key={item.id} style={styles.alertCard}>
-                <View style={[styles.accentBar, { backgroundColor: accent }]} />
-                <View style={styles.alertContent}>
-                  <View style={styles.alertIconWrap}>{renderAlertIcon(item.severity)}</View>
-                  <View style={styles.alertBodyWrap}>
-                    <View style={styles.alertTitleRow}>
-                      <Text style={styles.alertTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.alertTime}>{item.timeLabel}</Text>
-                    </View>
-                    <Text style={styles.alertMessage}>{item.message}</Text>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
-        </View>
+          {syncMessage && <Pill label={syncMessage} tone="good" style={styles.syncBadge} />}
+        </Card>
       </ScrollView>
 
       <AiFab />
@@ -170,104 +224,57 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 96,
-    gap: 14,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.xs,
+    paddingBottom: 110,
+    gap: Spacing.lg,
   },
-  pageTitle: {
-    fontSize: 25,
+  flushTop: {
+    marginTop: -Spacing.xs,
+  },
+
+  summaryRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  summaryCard: {
+    flex: 1,
+    borderRadius: Radius.lg,
+    padding: 14,
+    gap: 2,
+  },
+  summaryCount: {
+    fontSize: 28,
     fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    marginTop: 6,
   },
+  summaryLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
   syncPill: {
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.pillBg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 18,
+    gap: 7,
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.mintSoft,
+    borderRadius: Radius.pill,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
+    marginTop: -Spacing.xs,
   },
   syncPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  smsCard: {
-    backgroundColor: Colors.card,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  smsHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  smsTextWrap: {
-    flex: 1,
-  },
-  smsTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  smsSub: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  phoneLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginTop: 4,
-  },
-  phoneInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1.2,
-    borderColor: Colors.textSecondary,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: Colors.card,
-  },
-  phoneInput: {
-    flex: 1,
-    fontSize: 16,
-    color: Colors.textPrimary,
-    padding: 0,
-  },
-  syncBadge: {
     fontSize: 12,
     fontWeight: '700',
     color: Colors.primary,
   },
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    marginTop: 4,
-  },
+
   alertList: {
-    gap: 12,
+    gap: Spacing.md,
   },
   alertCard: {
     flexDirection: 'row',
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
   },
   accentBar: {
@@ -275,40 +282,89 @@ const styles = StyleSheet.create({
   },
   alertContent: {
     flex: 1,
+    padding: 14,
+    gap: 10,
+  },
+  alertHead: {
     flexDirection: 'row',
-    padding: 15,
-    gap: 12,
-  },
-  alertIconWrap: {
-    paddingTop: 2,
-  },
-  alertBodyWrap: {
-    flex: 1,
-  },
-  alertTitleRow: {
-    flexDirection: 'row',
+    gap: Spacing.md,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 4,
+  },
+  alertHeadText: {
+    flex: 1,
+    gap: 5,
   },
   alertTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '800',
+    ...Type.h3,
     color: Colors.textPrimary,
+  },
+  alertMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   alertTime: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
   },
   alertMessage: {
+    ...Type.body,
     fontSize: 14,
     color: Colors.textSecondary,
-    lineHeight: 20,
   },
-  pressed: {
-    opacity: 0.85,
+
+  smsCard: {
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  smsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  smsTextWrap: {
+    flex: 1,
+  },
+  smsTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  smsSub: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: Colors.divider,
+  },
+  phoneLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: -4,
+  },
+  phoneInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.2,
+    borderColor: Colors.border,
+    backgroundColor: Colors.cardSubtle,
+    borderRadius: Radius.md,
+    paddingHorizontal: 14,
+    ...Shadows.sm,
+  },
+  phoneInput: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.textPrimary,
+    paddingVertical: 13,
+  },
+  syncBadge: {
+    marginTop: -2,
   },
 });

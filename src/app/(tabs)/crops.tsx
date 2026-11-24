@@ -1,12 +1,17 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Check,
-  Droplet,
   Leaf,
+  Lightbulb,
   Plus,
   Sparkles,
+  Sprout,
+  Thermometer,
   Tractor,
+  Umbrella,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -23,9 +28,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AiFab } from '@/components/muhinzi/AiFab';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
-import { Colors } from '@/constants/colors';
+import {
+  Card,
+  IconBadge,
+  Pill,
+  ProgressBar,
+  ScalePressable,
+  SectionHeader,
+} from '@/components/ui/primitives';
+import { Colors, Gradients, Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { getRwandaSeason } from '@/services/climateIntelligence';
 import { getCropGuide } from '@/services/cropGuides';
 import { AiCropMeteoAnalysis, analyzeCropWithMeteo } from '@/services/gemini';
 import { CropId } from '@/types/app';
@@ -86,6 +100,13 @@ export default function CropsScreen() {
     ? `${guide.name}. ${aiAnalysis.summary} ${aiAnalysis.tips.join(' ')}`
     : guide.narration;
 
+  const doneSteps = guide.timeline.filter((s) => s.state === 'done').length;
+  const activeSteps = guide.timeline.filter((s) => s.state === 'active').length;
+  const totalSteps = guide.timeline.length;
+  const progressPct = totalSteps
+    ? Math.round(((doneSteps + activeSteps * 0.5) / totalSteps) * 100)
+    : 0;
+
   const handleAddCrop = async () => {
     const cleaned = newCropText.trim();
     if (!cleaned) {
@@ -103,164 +124,230 @@ export default function CropsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <TopHeader />
+      <TopHeader title={dict.cropPlantingGuide} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>{dict.cropPlantingGuide}</Text>
-
-        {/* Crop Filter Pills + Add Custom Crop Pill */}
+        {/* Crop selector */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.pillsScroller}
           contentContainerStyle={styles.pillsRow}>
           {availableCrops.map((cropId) => {
             const active = cropId === selectedCrop;
+            const isMine = profile.crops.includes(cropId);
             return (
-              <Pressable
+              <ScalePressable
                 key={cropId}
                 onPress={() => setSelectedCrop(cropId)}
-                style={({ pressed }) => [
-                  styles.cropPill,
-                  active && styles.cropPillActive,
-                  pressed && styles.pressed,
-                ]}>
+                style={[styles.cropPill, active && styles.cropPillActive]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}>
+                <View style={[styles.cropPillIcon, active && styles.cropPillIconActive]}>
+                  <Sprout
+                    size={15}
+                    color={active ? Colors.primary : Colors.textSecondary}
+                    strokeWidth={2.4}
+                  />
+                </View>
                 <Text style={[styles.cropPillText, active && styles.cropPillTextActive]}>
                   {getCropDisplayName(cropId, profile.language, true)}
                 </Text>
-              </Pressable>
+                {isMine && !active && <View style={styles.mineDot} />}
+              </ScalePressable>
             );
           })}
 
-          <Pressable
-            onPress={() => setAddModalOpen(true)}
-            style={({ pressed }) => [styles.addPill, pressed && styles.pressed]}>
-            <Plus size={16} color={Colors.primary} strokeWidth={2.5} />
+          <ScalePressable onPress={() => setAddModalOpen(true)} style={styles.addPill}>
+            <Plus size={16} color={Colors.primary} strokeWidth={2.6} />
             <Text style={styles.addPillText}>{dict.addCropBtn}</Text>
-          </Pressable>
+          </ScalePressable>
         </ScrollView>
 
-        {/* Season Timeline Card */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>{dict.seasonTimeline}</Text>
-            <View style={styles.nowActivePill}>
-              <Text style={styles.nowActiveText}>{dict.nowActive}</Text>
+        {/* Crop hero */}
+        <LinearGradient
+          colors={Gradients.brand}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}>
+          <View style={styles.heroDecor} />
+          <View style={styles.heroTop}>
+            <View style={styles.heroIcon}>
+              <Leaf size={28} color={Colors.primaryDark} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroKicker}>{getRwandaSeason(profile.language)}</Text>
+              <Text style={styles.heroTitle} numberOfLines={1}>
+                {guide.name}
+              </Text>
+              <Text style={styles.heroSub}>
+                {profile.district} · {profile.sector}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.timelineList}>
-            {guide.timeline.map((step) => {
-              const isDone = step.state === 'done';
-              const isActive = step.state === 'active';
-              return (
-                <View
-                  key={step.id}
-                  style={[styles.timelineRow, isActive && styles.timelineRowActive]}>
+          <View style={styles.heroProgress}>
+            <View style={styles.heroProgressLabels}>
+              <Text style={styles.heroProgressLabel}>
+                {dict.stepsDone
+                  .replace('{done}', String(doneSteps))
+                  .replace('{total}', String(totalSteps))}
+              </Text>
+              <Text style={styles.heroProgressPct}>{progressPct}%</Text>
+            </View>
+            <ProgressBar value={progressPct} color={Colors.mint} track="rgba(255,255,255,0.18)" />
+          </View>
+
+          <ScalePressable
+            style={styles.listenBtn}
+            onPress={() => speakText(narrationText)}
+            accessibilityRole="button"
+            accessibilityLabel={isSpeaking ? dict.stopListening : dict.listenUmva}>
+            {isSpeaking ? (
+              <VolumeX size={18} color={Colors.primaryDark} strokeWidth={2.4} />
+            ) : (
+              <Volume2 size={18} color={Colors.primaryDark} strokeWidth={2.4} />
+            )}
+            <Text style={styles.listenBtnText}>
+              {isSpeaking ? dict.stopListening : dict.listenUmva}
+            </Text>
+          </ScalePressable>
+        </LinearGradient>
+
+        {/* Season timeline */}
+        <SectionHeader title={dict.seasonTimeline} />
+        <Card style={styles.flushTop}>
+          {guide.timeline.map((step, idx) => {
+            const isDone = step.state === 'done';
+            const isActive = step.state === 'active';
+            const isLast = idx === guide.timeline.length - 1;
+            return (
+              <View key={step.id} style={styles.timelineRow}>
+                <View style={styles.timelineRail}>
                   <View
                     style={[
-                      styles.stepIconCircle,
-                      (isDone || isActive) && styles.stepIconCircleGreen,
+                      styles.stepDot,
+                      isDone && styles.stepDotDone,
+                      isActive && styles.stepDotActive,
                     ]}>
                     {isDone ? (
-                      <Check size={18} color={Colors.textWhite} strokeWidth={2.6} />
+                      <Check size={16} color={Colors.textWhite} strokeWidth={3} />
                     ) : isActive ? (
-                      <Leaf size={18} color={Colors.textWhite} strokeWidth={2.2} />
+                      <Leaf size={16} color={Colors.textWhite} strokeWidth={2.4} />
                     ) : (
-                      <Tractor size={18} color={Colors.textSecondary} strokeWidth={2} />
+                      <Tractor size={16} color={Colors.textMuted} strokeWidth={2} />
                     )}
                   </View>
+                  {!isLast && (
+                    <View style={[styles.stepLine, isDone && styles.stepLineDone]} />
+                  )}
+                </View>
 
+                <View
+                  style={[
+                    styles.stepBody,
+                    isActive && styles.stepBodyActive,
+                    isLast && { marginBottom: 0 },
+                  ]}>
                   <Text
-                    style={[
-                      styles.stepTitle,
-                      !isDone && !isActive && styles.stepTitleMuted,
-                    ]}>
+                    style={[styles.stepTitle, !isDone && !isActive && styles.stepTitleMuted]}>
                     {step.title}
                   </Text>
-
-                  <Text
-                    style={[
-                      styles.stepStatus,
-                      (isDone || isActive) && styles.stepStatusGreen,
-                    ]}>
-                    {step.statusLabel}
-                  </Text>
+                  {isActive ? (
+                    <Pill label={dict.nowActive} tone="good" />
+                  ) : (
+                    <Text style={[styles.stepStatus, isDone && styles.stepStatusDone]}>
+                      {step.statusLabel}
+                    </Text>
+                  )}
                 </View>
-              );
-            })}
-          </View>
-        </View>
+              </View>
+            );
+          })}
+        </Card>
 
-        {/* Live AI + Meteo Crop Analysis Banner */}
-        <View style={styles.aiSummaryCard}>
-          <View style={styles.aiSummaryHeader}>
-            <Sparkles size={16} color={Colors.weatherBlueDark} strokeWidth={2.4} />
-            <Text style={styles.aiSummaryTitle}>{dict.aiMeteoAnalysis}</Text>
-            <Text style={styles.aiSummaryMeta}>
-              {weather.temperature}°C • {weather.rainChance}%
-            </Text>
+        {/* AI + Meteo analysis */}
+        <View style={styles.aiCard}>
+          <View style={styles.aiHeader}>
+            <LinearGradient
+              colors={Gradients.ai}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.aiBadge}>
+              <Sparkles size={18} color={Colors.textWhite} strokeWidth={2.2} />
+            </LinearGradient>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.aiTitle}>{dict.aiMeteoAnalysis}</Text>
+              <Text style={styles.aiSubtitle}>{dict.aiPowered}</Text>
+            </View>
           </View>
+
+          <View style={styles.aiChips}>
+            <View style={styles.aiChip}>
+              <Thermometer size={14} color={Colors.weatherBlueDark} strokeWidth={2.4} />
+              <Text style={styles.aiChipText}>{weather.temperature}°C</Text>
+            </View>
+            <View style={styles.aiChip}>
+              <Umbrella size={14} color={Colors.weatherBlueDark} strokeWidth={2.4} />
+              <Text style={styles.aiChipText}>
+                {weather.rainChance}% · {weather.rainMm}mm
+              </Text>
+            </View>
+          </View>
+
           {analyzing ? (
             <View style={styles.analyzingRow}>
-              <ActivityIndicator size="small" color={Colors.primary} />
+              <ActivityIndicator size="small" color={Colors.aiTeal} />
               <Text style={styles.analyzingText}>{dict.analyzingCropAi}</Text>
             </View>
           ) : (
-            <Text style={styles.aiSummaryBody}>{aiAnalysis?.summary}</Text>
+            <Text style={styles.aiBody}>{aiAnalysis?.summary}</Text>
           )}
         </View>
 
-        {/* This Week's Action Tips Card */}
-        <View style={styles.card}>
-          <View style={styles.tipsHeader}>
-            <Droplet
-              size={20}
-              color={Colors.weatherBlueDark}
-              fill={Colors.weatherBlueDark}
-            />
-            <Text style={styles.cardTitle}>{dict.thisWeeksActionTips}</Text>
-          </View>
-
-          <View style={styles.tipsList}>
-            {activeTips.map((tip, idx) => (
-              <View key={idx} style={styles.tipRow}>
-                <View style={styles.tipCheck}>
-                  <Check size={12} color={Colors.textWhite} strokeWidth={3} />
-                </View>
-                <Text style={styles.tipText}>{tip}</Text>
-              </View>
-            ))}
-          </View>
+        {/* Tips */}
+        <SectionHeader
+          title={dict.thisWeeksActionTips}
+          meta={dict.tipsCount.replace('{n}', String(activeTips.length))}
+        />
+        <View style={[styles.tipsList, styles.flushTop]}>
+          {activeTips.map((tip, idx) => (
+            <Card key={idx} style={styles.tipCard}>
+              <IconBadge tone="warn" size={34}>
+                <Lightbulb size={17} color={Colors.warning} strokeWidth={2.4} />
+              </IconBadge>
+              <Text style={styles.tipText}>{tip}</Text>
+            </Card>
+          ))}
         </View>
-
-        {/* Listen / Umva TTS Button */}
-        <Pressable
-          style={({ pressed }) => [styles.listenBtn, pressed && styles.pressed]}
-          onPress={() => speakText(narrationText)}>
-          {isSpeaking ? (
-            <VolumeX size={22} color={Colors.textWhite} strokeWidth={2.2} />
-          ) : (
-            <Volume2 size={22} color={Colors.textWhite} strokeWidth={2.2} />
-          )}
-          <Text style={styles.listenBtnText}>
-            {isSpeaking ? dict.stopListening : dict.listenUmva}
-          </Text>
-        </Pressable>
       </ScrollView>
 
       <AiFab />
 
-      {/* Add Custom Crop Modal */}
+      {/* Add custom crop sheet */}
       <Modal
         visible={addModalOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setAddModalOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setAddModalOpen(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>{dict.addOtherCrop}</Text>
+          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <IconBadge tone="good" size={44}>
+                <Sprout size={22} color={Colors.primary} strokeWidth={2.2} />
+              </IconBadge>
+              <Text style={styles.modalTitle}>{dict.addOtherCrop}</Text>
+              <Pressable
+                onPress={() => setAddModalOpen(false)}
+                hitSlop={10}
+                style={styles.closeBtn}
+                accessibilityLabel={dict.dismiss}>
+                <X size={18} color={Colors.textSecondary} />
+              </Pressable>
+            </View>
             <TextInput
               value={newCropText}
               onChangeText={setNewCropText}
@@ -272,14 +359,13 @@ export default function CropsScreen() {
               onSubmitEditing={handleAddCrop}
             />
             <View style={styles.modalActions}>
-              <Pressable
-                style={styles.modalCancel}
-                onPress={() => setAddModalOpen(false)}>
+              <ScalePressable style={styles.modalCancel} onPress={() => setAddModalOpen(false)}>
                 <Text style={styles.modalCancelText}>{dict.dismiss}</Text>
-              </Pressable>
-              <Pressable style={styles.modalSubmit} onPress={handleAddCrop}>
+              </ScalePressable>
+              <ScalePressable style={styles.modalSubmit} onPress={handleAddCrop}>
+                <Plus size={17} color={Colors.textWhite} strokeWidth={2.6} />
                 <Text style={styles.modalSubmitText}>{dict.addCropBtn}</Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           </Pressable>
         </Pressable>
@@ -294,240 +380,366 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 96,
-    gap: 14,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.xs,
+    paddingBottom: 110,
+    gap: Spacing.lg,
   },
-  pageTitle: {
-    fontSize: 25,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -0.3,
+  flushTop: {
+    marginTop: -Spacing.xs,
+  },
+
+  // Crop pills
+  pillsScroller: {
+    marginHorizontal: -Spacing.screen,
+    flexGrow: 0,
   },
   pillsRow: {
-    gap: 10,
-    paddingRight: 8,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.screen,
+    paddingVertical: 4,
   },
   cropPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 6,
+    paddingRight: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
+    borderColor: Colors.divider,
+    ...Shadows.sm,
   },
   cropPillActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
+    ...Shadows.colored('rgba(31, 94, 36, 0.3)'),
+  },
+  cropPillIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.pillBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cropPillIconActive: {
+    backgroundColor: Colors.mint,
   },
   cropPillText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   cropPillTextActive: {
     color: Colors.textWhite,
   },
+  mineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.leaf,
+  },
   addPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.mintSoft,
-    borderWidth: 1.2,
-    borderColor: Colors.primary,
-    borderRadius: 24,
+    gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: Colors.mintBorder,
+    backgroundColor: Colors.mintSoft,
   },
   addPillText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primaryDark,
-  },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 14,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardTitle: {
-    fontSize: 19,
     fontWeight: '800',
-    color: Colors.textPrimary,
+    color: Colors.primary,
   },
-  nowActivePill: {
-    backgroundColor: Colors.mint,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+
+  // Hero
+  hero: {
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    gap: Spacing.lg,
+    overflow: 'hidden',
+    ...Shadows.colored('rgba(18, 63, 23, 0.3)'),
   },
-  nowActiveText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+  heroDecor: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    right: -70,
+    top: -80,
+    backgroundColor: 'rgba(196, 249, 184, 0.12)',
   },
-  timelineList: {
-    gap: 10,
-  },
-  timelineRow: {
+  heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.cardSubtle,
-    borderRadius: 14,
-    padding: 12,
-    gap: 12,
+    gap: Spacing.md,
   },
-  timelineRowActive: {
+  heroIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     backgroundColor: Colors.mint,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-  },
-  stepIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#E1E5DF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepIconCircleGreen: {
+  heroKicker: {
+    ...Type.overline,
+    color: Colors.mint,
+  },
+  heroTitle: {
+    color: Colors.textWhite,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  heroSub: {
+    color: Colors.textOnDarkMuted,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  heroProgress: {
+    gap: 8,
+  },
+  heroProgressLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  heroProgressLabel: {
+    color: Colors.textOnDarkMuted,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroProgressPct: {
+    color: Colors.mint,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  listenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.mint,
+    borderRadius: Radius.md,
+    paddingVertical: 13,
+  },
+  listenBtnText: {
+    color: Colors.primaryDark,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+
+  // Timeline
+  timelineRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  timelineRail: {
+    alignItems: 'center',
+    width: 34,
+  },
+  stepDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.pillBg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepDotDone: {
     backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  stepDotActive: {
+    backgroundColor: Colors.leaf,
+    borderColor: Colors.mint,
+    borderWidth: 3,
+  },
+  stepLine: {
+    flex: 1,
+    width: 2,
+    minHeight: 16,
+    backgroundColor: Colors.border,
+    marginVertical: 2,
+  },
+  stepLineDone: {
+    backgroundColor: Colors.primary,
+  },
+  stepBody: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    minHeight: 34,
+    marginBottom: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
+  },
+  stepBodyActive: {
+    backgroundColor: Colors.mintSoft,
+    paddingVertical: Spacing.sm,
   },
   stepTitle: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   stepTitleMuted: {
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
   },
   stepStatus: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
   },
-  stepStatusGreen: {
-    color: Colors.primaryDark,
+  stepStatusDone: {
+    color: Colors.primary,
   },
-  aiSummaryCard: {
-    backgroundColor: Colors.weatherBlueLight,
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1.2,
-    borderColor: Colors.weatherBlueDark,
-    gap: 6,
+
+  // AI card
+  aiCard: {
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    borderWidth: 1.5,
+    borderColor: '#BFE3F5',
+    gap: Spacing.md,
+    ...Shadows.colored('rgba(0, 134, 206, 0.12)'),
   },
-  aiSummaryHeader: {
+  aiHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Spacing.md,
   },
-  aiSummaryTitle: {
-    flex: 1,
-    fontSize: 14,
+  aiBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiTitle: {
+    fontSize: 16,
     fontWeight: '800',
-    color: Colors.weatherBlueDark,
+    color: Colors.textPrimary,
   },
-  aiSummaryMeta: {
+  aiSubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.aiTeal,
+  },
+  aiChips: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  aiChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.weatherBlueLight,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  aiChipText: {
     fontSize: 12,
     fontWeight: '700',
     color: Colors.weatherBlueDark,
   },
-  aiSummaryBody: {
-    fontSize: 14,
-    color: Colors.textPrimary,
-    lineHeight: 20,
-  },
   analyzingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  analyzingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  tipsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 10,
   },
-  tipsList: {
-    gap: 14,
+  analyzingText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    fontStyle: 'italic',
   },
-  tipRow: {
+  aiBody: {
+    ...Type.body,
+    color: Colors.textPrimary,
+  },
+
+  // Tips
+  tipsList: {
+    gap: 10,
+  },
+  tipCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-  },
-  tipCheck: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
+    gap: Spacing.md,
+    padding: 14,
   },
   tipText: {
     flex: 1,
-    fontSize: 15,
+    ...Type.body,
     color: Colors.textPrimary,
-    lineHeight: 22,
   },
-  listenBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 16,
-    paddingVertical: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  listenBtnText: {
-    color: Colors.textWhite,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+
+  // Sheet
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+    backgroundColor: Colors.overlay,
+    justifyContent: 'flex-end',
   },
-  modalCard: {
+  sheet: {
     backgroundColor: Colors.card,
-    borderRadius: 20,
-    padding: 20,
-    gap: 14,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: Spacing.xl,
+    paddingBottom: 34,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.border,
+    marginBottom: Spacing.lg,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.pillBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalTitle: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '800',
     color: Colors.textPrimary,
   },
   modalInput: {
     borderWidth: 1.2,
-    borderColor: Colors.borderStrong,
-    borderRadius: 12,
+    borderColor: Colors.border,
+    backgroundColor: Colors.cardSubtle,
+    borderRadius: Radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
+    paddingVertical: 13,
+    fontSize: 16,
     color: Colors.textPrimary,
+    marginBottom: Spacing.lg,
   },
   modalActions: {
     flexDirection: 'row',
@@ -535,26 +747,29 @@ const styles = StyleSheet.create({
   },
   modalCancel: {
     flex: 1,
-    backgroundColor: Colors.pillBg,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: Radius.md,
+    paddingVertical: 14,
     alignItems: 'center',
+    backgroundColor: Colors.pillBg,
   },
   modalCancelText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
+    fontWeight: '800',
+    color: Colors.textSecondary,
   },
   modalSubmit: {
     flex: 1,
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    gap: 6,
+    borderRadius: Radius.md,
+    paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.primary,
   },
   modalSubmitText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.textWhite,
   },
 });

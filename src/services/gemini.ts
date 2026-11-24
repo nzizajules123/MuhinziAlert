@@ -3,7 +3,7 @@ import { computeFarmTelemetry } from '@/services/climateIntelligence';
 import { ChatMessage, FarmProfile, WeatherData } from '@/types/app';
 
 // Verified live Gemini models with automatic failover on transient 503 spikes
-const GEMINI_MODELS = [
+export const GEMINI_MODELS = [
   'gemini-flash-latest',
   'gemini-3.1-flash-lite',
   'gemini-flash-lite-latest',
@@ -23,7 +23,7 @@ function formatForecastForAi(weather: WeatherData): string {
     .join('; ');
 }
 
-function buildRichSystemContext(profile: FarmProfile, weather: WeatherData): string {
+export function buildRichSystemContext(profile: FarmProfile, weather: WeatherData): string {
   const telemetry = computeFarmTelemetry(profile.district, weather, profile.language);
   const languageName =
     profile.language === 'rw'
@@ -131,7 +131,7 @@ export function buildMeteoExplanation(profile: FarmProfile, weather: WeatherData
   return { headline, body, fullText: `${headline} ${body}` };
 }
 
-function getSmartFallbackReply(
+export function getSmartFallbackReply(
   question: string,
   profile: FarmProfile,
   weather: WeatherData

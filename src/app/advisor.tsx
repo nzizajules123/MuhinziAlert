@@ -1,6 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import {
+  CalendarCheck,
+  CalendarPlus,
+  CheckCircle2,
+  ChevronLeft,
   CloudRain,
+  Trash2,
   Compass,
   Droplets,
   Leaf,
@@ -14,7 +20,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react-native';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -34,19 +40,29 @@ import { Colors } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
-import {
-  askGeminiFarmAdvisor,
-  buildMeteoExplanation,
-  getClimateSmartIdeas,
-} from '@/services/gemini';
-import { ChatMessage } from '@/types/app';
+import { runFarmAgent } from '@/services/farmAgent';
+import { buildMeteoExplanation, getClimateSmartIdeas } from '@/services/gemini';
+import { loadChat, saveChat } from '@/services/storage';
+import { AgentAction, ChatMessage } from '@/types/app';
 
-interface ExtendedChatMessage extends ChatMessage {
-  live?: boolean;
-}
+type ExtendedChatMessage = ChatMessage;
 
 export default function AdvisorScreen() {
-  const { profile, weather, speakText, isSpeaking } = useApp();
+  const router = useRouter();
+  const {
+    profile,
+    weather,
+    alerts,
+    settings,
+    speakText,
+    isSpeaking,
+    getTasks,
+    addTasks,
+    toggleTaskDone,
+    deleteTask,
+    updateTask,
+    clearChatHistory,
+  } = useApp();
   const dict = t(profile.language);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -78,14 +94,39 @@ export default function AdvisorScreen() {
   ]);
 
   const [messages, setMessages] = useState<ExtendedChatMessage[]>(initialMessages);
+  const historyLoaded = useRef(false);
+
+  // Restore the saved conversation so the advisor remembers earlier chats.
+  useEffect(() => {
+    let active = true;
+    loadChat().then((saved) => {
+      if (!active) return;
+      historyLoaded.current = true;
+      if (saved.length > 0) {
+        setMessages((prev) => [...prev.filter((m) => m.id.startsWith('init')), ...saved]);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (historyLoaded.current) {
+      saveChat(messages.filter((m) => !m.id.startsWith('init')));
+    }
+  }, [messages]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [showClimateDetails, setShowClimateDetails] = useState(true);
 
   const quickQuestions = [
+    dict.quickPlanWeek,
+    dict.quickWhatToday,
+    dict.quickRemind,
     dict.quickQ1.replace('{mm}', String(weather.rainMm)),
-    dict.quickQ2,
     dict.quickQ3,
   ];
 
@@ -120,15 +161,27 @@ export default function AdvisorScreen() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
 
     try {
-      const res = await askGeminiFarmAdvisor(prompt, profile, weather, messages);
+      const res = await runFarmAgent({
+        question: prompt,
+        profile,
+        weather,
+        history: messages.filter((m) => !m.id.startsWith('init')),
+        alerts,
+        detail: settings.aiDetail,
+        tools: { getTasks, addTasks, toggleTaskDone, deleteTask, updateTask },
+      });
       const aiMsg: ExtendedChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: res.text,
         timestamp: 'Now',
         live: res.poweredByGemini,
+        actions: res.actions,
       };
       setMessages((prev) => [...prev, aiMsg]);
+      if (settings.aiAutoSpeak && !isSpeaking) {
+        speakText(res.text);
+      }
     } finally {
       setLoading(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
@@ -137,6 +190,41 @@ export default function AdvisorScreen() {
 
   const handleResetChat = () => {
     setMessages(initialMessages);
+    clearChatHistory();
+  };
+
+  const renderAction = (action: AgentAction, idx: number) => {
+    const label =
+      action.kind === 'plan_created'
+        ? dict.actionPlanned.replace('{n}', action.label)
+        : action.label;
+    const kindLabel =
+      action.kind === 'task_completed'
+        ? dict.actionDone
+        : action.kind === 'task_deleted'
+          ? dict.actionRemoved
+          : dict.actionAdded;
+    const Icon =
+      action.kind === 'task_completed'
+        ? CheckCircle2
+        : action.kind === 'task_deleted'
+          ? Trash2
+          : action.kind === 'plan_created'
+            ? CalendarCheck
+            : CalendarPlus;
+    return (
+      <View key={idx} style={styles.actionChip}>
+        <View style={styles.actionChipIcon}>
+          <Icon size={15} color={Colors.primary} strokeWidth={2.4} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.actionChipKind}>{kindLabel}</Text>
+          <Text style={styles.actionChipText} numberOfLines={2}>
+            {label}
+          </Text>
+        </View>
+      </View>
+    );
   };
 
   const getIdeaIcon = (id: string) => {
@@ -156,7 +244,7 @@ export default function AdvisorScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <TopHeader />
 
       <KeyboardAvoidingView
@@ -169,6 +257,12 @@ export default function AdvisorScreen() {
           keyboardShouldPersistTaps="handled">
           {/* Flagship AI Header */}
           <View style={styles.titleRow}>
+            <Pressable
+              style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              accessibilityLabel="Back">
+              <ChevronLeft size={18} color={Colors.textPrimary} strokeWidth={2.4} />
+            </Pressable>
             <LinearGradient
               colors={[Colors.aiGreen, Colors.aiTeal, Colors.aiBlue]}
               start={{ x: 0, y: 0 }}
@@ -347,6 +441,17 @@ export default function AdvisorScreen() {
                     </Pressable>
                   </View>
                   <Text style={styles.aiBubbleText}>{msg.text}</Text>
+                  {msg.actions && msg.actions.length > 0 && (
+                    <View style={styles.actionList}>
+                      {msg.actions.map(renderAction)}
+                      <Pressable
+                        onPress={() => router.push('/(tabs)/calendar')}
+                        style={({ pressed }) => [styles.openCalendarBtn, pressed && styles.pressed]}>
+                        <CalendarCheck size={15} color={Colors.textWhite} strokeWidth={2.4} />
+                        <Text style={styles.openCalendarText}>{dict.openCalendar}</Text>
+                      </Pressable>
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -418,6 +523,55 @@ export default function AdvisorScreen() {
 }
 
 const styles = StyleSheet.create({
+  actionList: {
+    marginTop: 10,
+    gap: 8,
+  },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.mintSoft,
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#CFEFC8',
+  },
+  actionChipIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionChipKind: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.primary,
+    letterSpacing: 0.3,
+  },
+  actionChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  openCalendarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  openCalendarText: {
+    color: Colors.textWhite,
+    fontSize: 13,
+    fontWeight: '800',
+  },
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,

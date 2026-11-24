@@ -92,6 +92,111 @@ export interface TranslationDict {
   micPermissionDenied: string;
   voiceChatHint: string;
   endVoiceChat: string;
+  greetingMorning: string;
+  greetingAfternoon: string;
+  greetingEvening: string;
+  farmInsights: string;
+  soilMoisture: string;
+  diseaseRisk: string;
+  season: string;
+  climateZone: string;
+  plantingScore: string;
+  quickActions: string;
+  actionAskAi: string;
+  actionCropGuide: string;
+  actionAlerts: string;
+  actionOffline: string;
+  rainfall: string;
+  rainyDays: string;
+  highLow: string;
+  activeAlerts: string;
+  severityDanger: string;
+  severityWarning: string;
+  severityInfo: string;
+  offlineTitle: string;
+  offlineSub: string;
+  yourFarm: string;
+  seeAll: string;
+  stepsDone: string;
+  aiPowered: string;
+  tipsCount: string;
+  tabCalendar: string;
+  tabSettings: string;
+  quickPlanWeek: string;
+  quickRemind: string;
+  quickWhatToday: string;
+  actionAdded: string;
+  actionDone: string;
+  actionRemoved: string;
+  actionPlanned: string;
+  openCalendar: string;
+  aiCanAct: string;
+  farmCalendar: string;
+  planMyWeek: string;
+  planMyWeekSub: string;
+  planning: string;
+  planAdded: string;
+  planNothing: string;
+  addTask: string;
+  editTask: string;
+  noTasksDay: string;
+  noTasksHint: string;
+  upcoming: string;
+  overdue: string;
+  taskTitle: string;
+  taskTitlePlaceholder: string;
+  categoryLabel: string;
+  dateLabel: string;
+  timeLabel: string;
+  notesLabel: string;
+  notesPlaceholder: string;
+  save: string;
+  deleteLabel: string;
+  anyTime: string;
+  reminderOn: string;
+  tasksCount: string;
+  settings: string;
+  profileSection: string;
+  languageLabel: string;
+  notificationsSection: string;
+  weatherAlertsLabel: string;
+  weatherAlertsDesc: string;
+  taskRemindersLabel: string;
+  taskRemindersDesc: string;
+  dailyBriefingLabel: string;
+  dailyBriefingDesc: string;
+  backgroundLabel: string;
+  backgroundDesc: string;
+  permissionLabel: string;
+  permissionGranted: string;
+  permissionDenied: string;
+  permissionAsk: string;
+  enable: string;
+  testNotification: string;
+  testSent: string;
+  notSupportedWeb: string;
+  badgeLabel: string;
+  badgeDesc: string;
+  aiSection: string;
+  aiDetailLabel: string;
+  aiShort: string;
+  aiDetailed: string;
+  aiAutoSpeakLabel: string;
+  clearChat: string;
+  chatCleared: string;
+  dataSection: string;
+  clearCompleted: string;
+  clearedN: string;
+  resetApp: string;
+  resetConfirm: string;
+  cancel: string;
+  aboutSection: string;
+  version: string;
+  aiEngine: string;
+  cloudSync: string;
+  connected: string;
+  offlineMode: string;
+  smsShort: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -189,6 +294,111 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     micPermissionDenied: 'Microphone permission is required for voice chat.',
     voiceChatHint: 'Speak in Kinyarwanda, English, or French about your crops or rain.',
     endVoiceChat: 'End Voice Chat',
+    greetingMorning: "Good morning",
+    greetingAfternoon: "Good afternoon",
+    greetingEvening: "Good evening",
+    farmInsights: "Farm Insights",
+    soilMoisture: "Soil moisture",
+    diseaseRisk: "Disease risk",
+    season: "Season",
+    climateZone: "Climate zone",
+    plantingScore: "Planting readiness",
+    quickActions: "Quick Actions",
+    actionAskAi: "Ask AI",
+    actionCropGuide: "Crop guide",
+    actionAlerts: "Alerts",
+    actionOffline: "USSD",
+    rainfall: "Rainfall",
+    rainyDays: "Rainy days",
+    highLow: "H {max}° · L {min}°",
+    activeAlerts: "{n} active",
+    severityDanger: "Urgent",
+    severityWarning: "Caution",
+    severityInfo: "Update",
+    offlineTitle: "No internet?",
+    offlineSub: "Dial *384*7507# on any phone",
+    yourFarm: "Your farm",
+    seeAll: "See all",
+    stepsDone: "{done} of {total} stages",
+    aiPowered: "AI powered",
+    tipsCount: "{n} tips",
+    tabCalendar: "Calendar",
+    tabSettings: "Settings",
+    quickPlanWeek: "Plan my farm week",
+    quickRemind: "Remind me to apply fertilizer on Friday",
+    quickWhatToday: "What should I do on my farm today?",
+    actionAdded: "Added to calendar",
+    actionDone: "Marked done",
+    actionRemoved: "Removed",
+    actionPlanned: "{n} tasks added to your calendar",
+    openCalendar: "Open calendar",
+    aiCanAct: "I can answer questions and manage your farm calendar.",
+    farmCalendar: "Farm Calendar",
+    planMyWeek: "AI: Plan my week",
+    planMyWeekSub: "Weather-smart tasks for the next 7 days",
+    planning: "Planning your week…",
+    planAdded: "{n} tasks added to your calendar",
+    planNothing: "Your week is already planned",
+    addTask: "Add task",
+    editTask: "Edit task",
+    noTasksDay: "No tasks for this day",
+    noTasksHint: "Tap + to add one, or let AI plan your week.",
+    upcoming: "Upcoming",
+    overdue: "Overdue",
+    taskTitle: "Task",
+    taskTitlePlaceholder: "e.g. Weed the bean field",
+    categoryLabel: "Type",
+    dateLabel: "Day",
+    timeLabel: "Time",
+    notesLabel: "Notes",
+    notesPlaceholder: "Optional details",
+    save: "Save",
+    deleteLabel: "Delete",
+    anyTime: "Any time",
+    reminderOn: "Reminder set",
+    tasksCount: "{n} tasks",
+    settings: "Settings",
+    profileSection: "Farm profile",
+    languageLabel: "Language",
+    notificationsSection: "Notifications",
+    weatherAlertsLabel: "Weather alerts",
+    weatherAlertsDesc: "Heavy rain, dry spells and disease risk",
+    taskRemindersLabel: "Task reminders",
+    taskRemindersDesc: "A phone reminder for each calendar task",
+    dailyBriefingLabel: "Morning briefing",
+    dailyBriefingDesc: "Daily reminder to check weather and tasks",
+    backgroundLabel: "Background updates",
+    backgroundDesc: "Check the forecast while the app is closed",
+    permissionLabel: "Phone permission",
+    permissionGranted: "Allowed",
+    permissionDenied: "Blocked — enable in phone settings",
+    permissionAsk: "Not allowed yet",
+    enable: "Allow",
+    testNotification: "Send a test notification",
+    testSent: "Test sent — check your notifications",
+    notSupportedWeb: "Phone notifications and the app badge work in the Android/iOS app.",
+    badgeLabel: "App icon badge",
+    badgeDesc: "{alerts} unread alerts + {tasks} tasks due",
+    aiSection: "AI assistant",
+    aiDetailLabel: "Answer style",
+    aiShort: "Short",
+    aiDetailed: "Detailed",
+    aiAutoSpeakLabel: "Read answers aloud",
+    clearChat: "Clear AI chat history",
+    chatCleared: "Chat history cleared",
+    dataSection: "Data",
+    clearCompleted: "Remove completed tasks",
+    clearedN: "{n} removed",
+    resetApp: "Reset app",
+    resetConfirm: "Delete your profile, tasks and settings on this phone?",
+    cancel: "Cancel",
+    aboutSection: "About",
+    version: "Version",
+    aiEngine: "AI engine",
+    cloudSync: "Cloud sync",
+    connected: "Connected",
+    offlineMode: "Offline mode",
+    smsShort: "SMS alerts",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -294,6 +504,111 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     micPermissionDenied: 'Uruhushya rwa mikoro rurakenewe kugira ngo uvugane na AI.',
     voiceChatHint: 'Vuga mu Kinyarwanda, Icyongereza cyangwa Igifaransa ku bihingwa cyangwa imvura.',
     endVoiceChat: 'Soza Ikiganiro',
+    greetingMorning: "Mwaramutse",
+    greetingAfternoon: "Mwiriwe",
+    greetingEvening: "Mwiriwe",
+    farmInsights: "Amakuru y'Umurima",
+    soilMoisture: "Ubuhehere bw'ubutaka",
+    diseaseRisk: "Ibyago by'indwara",
+    season: "Igihembwe",
+    climateZone: "Akarere k'ikirere",
+    plantingScore: "Igipimo cyo gutera",
+    quickActions: "Ibikorwa Byihuse",
+    actionAskAi: "Baza AI",
+    actionCropGuide: "Ibihingwa",
+    actionAlerts: "Imiburo",
+    actionOffline: "USSD",
+    rainfall: "Imvura",
+    rainyDays: "Iminsi y'imvura",
+    highLow: "Hejuru {max}° · Hasi {min}°",
+    activeAlerts: "{n} irimo",
+    severityDanger: "Byihutirwa",
+    severityWarning: "Witonde",
+    severityInfo: "Amakuru",
+    offlineTitle: "Nta interineti?",
+    offlineSub: "Kanda *384*7507# kuri telefoni iyo ari yo yose",
+    yourFarm: "Umurima wawe",
+    seeAll: "Byose",
+    stepsDone: "Ibyiciro {done} kuri {total}",
+    aiPowered: "Bikoreshwa na AI",
+    tipsCount: "Inama {n}",
+    tabCalendar: "Kalendari",
+    tabSettings: "Igenamiterere",
+    quickPlanWeek: "Tegura gahunda y'icyumweru",
+    quickRemind: "Unyibutse gushyira ifumbire ku wa Gatanu",
+    quickWhatToday: "Nakora iki mu murima uyu munsi?",
+    actionAdded: "Byongewe kuri kalendari",
+    actionDone: "Byarangiye",
+    actionRemoved: "Byakuweho",
+    actionPlanned: "Imirimo {n} yongewe kuri kalendari",
+    openCalendar: "Fungura kalendari",
+    aiCanAct: "Nsubiza ibibazo kandi ngacunga kalendari y’umurima wawe.",
+    farmCalendar: "Kalendari y'Umurima",
+    planMyWeek: "AI: Tegura icyumweru",
+    planMyWeekSub: "Imirimo ijyanye n'iteganyagihe ry'iminsi 7",
+    planning: "Ndategura icyumweru…",
+    planAdded: "Imirimo {n} yongewe kuri kalendari",
+    planNothing: "Icyumweru cyawe gisanzwe giteguwe",
+    addTask: "Ongeraho umurimo",
+    editTask: "Hindura umurimo",
+    noTasksDay: "Nta mirimo kuri uyu munsi",
+    noTasksHint: "Kanda + wongereho, cyangwa ureke AI igutegurire icyumweru.",
+    upcoming: "Imirimo iri imbere",
+    overdue: "Byarenze igihe",
+    taskTitle: "Umurimo",
+    taskTitlePlaceholder: "urugero: Bagara umurima w'ibishyimbo",
+    categoryLabel: "Ubwoko",
+    dateLabel: "Umunsi",
+    timeLabel: "Isaha",
+    notesLabel: "Ibisobanuro",
+    notesPlaceholder: "Ibisobanuro (si ngombwa)",
+    save: "Bika",
+    deleteLabel: "Siba",
+    anyTime: "Igihe icyo ari cyo cyose",
+    reminderOn: "Kwibutswa birateganyijwe",
+    tasksCount: "Imirimo {n}",
+    settings: "Igenamiterere",
+    profileSection: "Umwirondoro w’umurima",
+    languageLabel: "Ururimi",
+    notificationsSection: "Ubutumwa",
+    weatherAlertsLabel: "Imiburo y'ikirere",
+    weatherAlertsDesc: "Imvura nyinshi, izuba ryinshi n'indwara",
+    taskRemindersLabel: "Kwibutswa imirimo",
+    taskRemindersDesc: "Kwibutswa kuri buri murimo uri kuri kalendari",
+    dailyBriefingLabel: "Amakuru ya mu gitondo",
+    dailyBriefingDesc: "Kwibutswa buri munsi kureba ikirere n'imirimo",
+    backgroundLabel: "Kuvugurura mu ibanga",
+    backgroundDesc: "Kureba iteganyagihe porogaramu ifunze",
+    permissionLabel: "Uburenganzira bwa telefoni",
+    permissionGranted: "Byemewe",
+    permissionDenied: "Byahagaritswe — bifungure muri telefoni",
+    permissionAsk: "Ntibiremerwa",
+    enable: "Emera",
+    testNotification: "Ohereza ubutumwa bwo kugerageza",
+    testSent: "Byoherejwe — reba ubutumwa",
+    notSupportedWeb: "Ubutumwa n'umubare ku kirango bikora muri telefoni (Android/iOS).",
+    badgeLabel: "Umubare ku kirango cy'porogaramu",
+    badgeDesc: "Imiburo {alerts} itarasomwa + imirimo {tasks} igeze",
+    aiSection: "Umufasha wa AI",
+    aiDetailLabel: "Uburyo bwo gusubiza",
+    aiShort: "Bigufi",
+    aiDetailed: "Birambuye",
+    aiAutoSpeakLabel: "Soma ibisubizo mu ijwi",
+    clearChat: "Siba ibiganiro na AI",
+    chatCleared: "Ibiganiro byasibwe",
+    dataSection: "Amakuru",
+    clearCompleted: "Kuraho imirimo yarangiye",
+    clearedN: "{n} byakuweho",
+    resetApp: "Subiza porogaramu uko yari imeze",
+    resetConfirm: "Gusiba umwirondoro, imirimo n’igenamiterere kuri iyi telefoni?",
+    cancel: "Reka",
+    aboutSection: "Ibyerekeye",
+    version: "Verisiyo",
+    aiEngine: "Moteri ya AI",
+    cloudSync: "Guhuza na cloud",
+    connected: "Bihujwe",
+    offlineMode: "Nta murandasi",
+    smsShort: "Ubutumwa bwa SMS",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -399,6 +714,111 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     micPermissionDenied: 'L’autorisation du microphone est requise pour le chat vocal.',
     voiceChatHint: 'Parlez en kinyarwanda, anglais ou français de vos cultures ou de la pluie.',
     endVoiceChat: 'Terminer',
+    greetingMorning: "Bonjour",
+    greetingAfternoon: "Bon après-midi",
+    greetingEvening: "Bonsoir",
+    farmInsights: "Aperçu de la Ferme",
+    soilMoisture: "Humidité du sol",
+    diseaseRisk: "Risque de maladie",
+    season: "Saison",
+    climateZone: "Zone climatique",
+    plantingScore: "Aptitude à planter",
+    quickActions: "Actions Rapides",
+    actionAskAi: "Demander à l'IA",
+    actionCropGuide: "Guide cultures",
+    actionAlerts: "Alertes",
+    actionOffline: "USSD",
+    rainfall: "Pluie",
+    rainyDays: "Jours de pluie",
+    highLow: "Max {max}° · Min {min}°",
+    activeAlerts: "{n} actives",
+    severityDanger: "Urgent",
+    severityWarning: "Prudence",
+    severityInfo: "Info",
+    offlineTitle: "Pas d'internet ?",
+    offlineSub: "Composez *384*7507# sur tout téléphone",
+    yourFarm: "Votre ferme",
+    seeAll: "Tout voir",
+    stepsDone: "{done} sur {total} étapes",
+    aiPowered: "Propulsé par l'IA",
+    tipsCount: "{n} conseils",
+    tabCalendar: "Calendrier",
+    tabSettings: "Paramètres",
+    quickPlanWeek: "Planifie ma semaine",
+    quickRemind: "Rappelle-moi de mettre l'engrais vendredi",
+    quickWhatToday: "Que dois-je faire aujourd'hui ?",
+    actionAdded: "Ajouté au calendrier",
+    actionDone: "Terminé",
+    actionRemoved: "Supprimé",
+    actionPlanned: "{n} tâches ajoutées au calendrier",
+    openCalendar: "Ouvrir le calendrier",
+    aiCanAct: "Je réponds à vos questions et gère votre calendrier.",
+    farmCalendar: "Calendrier Agricole",
+    planMyWeek: "IA : Planifier la semaine",
+    planMyWeekSub: "Tâches adaptées à la météo sur 7 jours",
+    planning: "Planification…",
+    planAdded: "{n} tâches ajoutées",
+    planNothing: "Votre semaine est déjà planifiée",
+    addTask: "Ajouter une tâche",
+    editTask: "Modifier la tâche",
+    noTasksDay: "Aucune tâche ce jour",
+    noTasksHint: "Touchez + pour en ajouter, ou laissez l'IA planifier.",
+    upcoming: "À venir",
+    overdue: "En retard",
+    taskTitle: "Tâche",
+    taskTitlePlaceholder: "ex. Désherber le champ de haricots",
+    categoryLabel: "Type",
+    dateLabel: "Jour",
+    timeLabel: "Heure",
+    notesLabel: "Notes",
+    notesPlaceholder: "Détails (facultatif)",
+    save: "Enregistrer",
+    deleteLabel: "Supprimer",
+    anyTime: "N'importe quand",
+    reminderOn: "Rappel programmé",
+    tasksCount: "{n} tâches",
+    settings: "Paramètres",
+    profileSection: "Profil de la ferme",
+    languageLabel: "Langue",
+    notificationsSection: "Notifications",
+    weatherAlertsLabel: "Alertes météo",
+    weatherAlertsDesc: "Fortes pluies, sécheresse, maladies",
+    taskRemindersLabel: "Rappels de tâches",
+    taskRemindersDesc: "Un rappel pour chaque tâche",
+    dailyBriefingLabel: "Point du matin",
+    dailyBriefingDesc: "Rappel quotidien météo et tâches",
+    backgroundLabel: "Mises à jour en arrière-plan",
+    backgroundDesc: "Vérifier la météo quand l'app est fermée",
+    permissionLabel: "Autorisation du téléphone",
+    permissionGranted: "Autorisé",
+    permissionDenied: "Bloqué — activez dans les réglages",
+    permissionAsk: "Pas encore autorisé",
+    enable: "Autoriser",
+    testNotification: "Envoyer une notification test",
+    testSent: "Envoyé — vérifiez vos notifications",
+    notSupportedWeb: "Notifications et badge disponibles sur l'app Android/iOS.",
+    badgeLabel: "Badge de l'icône",
+    badgeDesc: "{alerts} alertes non lues + {tasks} tâches dues",
+    aiSection: "Assistant IA",
+    aiDetailLabel: "Style de réponse",
+    aiShort: "Court",
+    aiDetailed: "Détaillé",
+    aiAutoSpeakLabel: "Lire les réponses à voix haute",
+    clearChat: "Effacer l'historique IA",
+    chatCleared: "Historique effacé",
+    dataSection: "Données",
+    clearCompleted: "Supprimer les tâches terminées",
+    clearedN: "{n} supprimées",
+    resetApp: "Réinitialiser l'app",
+    resetConfirm: "Supprimer profil, tâches et réglages sur ce téléphone ?",
+    cancel: "Annuler",
+    aboutSection: "À propos",
+    version: "Version",
+    aiEngine: "Moteur IA",
+    cloudSync: "Synchronisation cloud",
+    connected: "Connecté",
+    offlineMode: "Mode hors ligne",
+    smsShort: "Alertes SMS",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',

@@ -64,6 +64,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  live?: boolean;
+  actions?: AgentAction[];
 }
 
 export interface CropTimelineStep {
@@ -80,4 +82,48 @@ export interface CropGuide {
   timeline: CropTimelineStep[];
   tips: string[];
   narration: string;
+}
+
+export type TaskCategory =
+  | 'planting'
+  | 'fertilizer'
+  | 'weeding'
+  | 'spraying'
+  | 'irrigation'
+  | 'scouting'
+  | 'harvest'
+  | 'other';
+
+export interface FarmTask {
+  id: string;
+  title: string;
+  notes?: string;
+  /** Local calendar day, YYYY-MM-DD */
+  date: string;
+  /** Local time HH:mm, optional */
+  time?: string;
+  category: TaskCategory;
+  crop?: string;
+  done: boolean;
+  source: 'user' | 'ai';
+  notificationId?: string;
+  createdAt: string;
+}
+
+export interface AppSettings {
+  weatherAlerts: boolean;
+  taskReminders: boolean;
+  dailyBriefing: boolean;
+  briefingHour: number;
+  backgroundRefresh: boolean;
+  aiDetail: 'short' | 'detailed';
+  aiAutoSpeak: boolean;
+}
+
+export type AgentActionKind = 'task_added' | 'task_completed' | 'task_deleted' | 'plan_created';
+
+export interface AgentAction {
+  kind: AgentActionKind;
+  label: string;
+  taskIds: string[];
 }

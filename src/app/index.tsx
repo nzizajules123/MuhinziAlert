@@ -1,10 +1,11 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { ArrowRight, Check, Leaf, Wifi } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors } from '@/constants/colors';
+import { Colors, Gradients, Shadows } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { LanguageCode } from '@/types/app';
@@ -70,7 +71,12 @@ export default function WelcomeScreen() {
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.heroSection}>
+        <LinearGradient
+          colors={Gradients.brand}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroSection}>
+          <View style={styles.heroGlow} />
           <View style={styles.logoBox}>
             <Leaf size={34} color={Colors.primary} strokeWidth={2.4} />
             <View style={styles.signalIcon}>
@@ -80,7 +86,7 @@ export default function WelcomeScreen() {
 
           <Text style={styles.title}>{dict.appName}</Text>
           <Text style={styles.subtitle}>{dict.tagline}</Text>
-        </View>
+        </LinearGradient>
 
         <View style={styles.selectorSection}>
           <Text style={styles.sectionLabel}>{dict.chooseLanguage}</Text>
@@ -156,19 +162,32 @@ const styles = StyleSheet.create({
   },
   heroSection: {
     alignItems: 'center',
-    marginTop: 12,
-    marginBottom: 34,
+    marginTop: 4,
+    marginBottom: 30,
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+    borderRadius: 30,
+    overflow: 'hidden',
+    ...Shadows.colored('rgba(18, 63, 23, 0.3)'),
+  },
+  heroGlow: {
+    position: 'absolute',
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    right: -80,
+    top: -90,
+    backgroundColor: 'rgba(196, 249, 184, 0.14)',
   },
   logoBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 22,
+    width: 84,
+    height: 84,
+    borderRadius: 26,
     backgroundColor: Colors.mint,
-    borderWidth: 2,
-    borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
+    ...Shadows.lg,
   },
   signalIcon: {
     position: 'absolute',
@@ -177,14 +196,14 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '40deg' }],
   },
   title: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '800',
-    color: Colors.textPrimary,
+    color: Colors.textWhite,
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 16,
-    color: Colors.textSecondary,
+    color: Colors.textOnDarkMuted,
     textAlign: 'center',
     marginTop: 8,
     lineHeight: 22,
@@ -213,6 +232,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     gap: 14,
+    ...Shadows.sm,
   },
   langCardSelected: {
     borderColor: Colors.primary,
@@ -280,6 +300,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+    ...Shadows.colored('rgba(31, 94, 36, 0.35)'),
   },
   continueText: {
     color: Colors.textWhite,

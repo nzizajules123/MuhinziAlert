@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { Colors, Shadows } from '@/constants/colors';
 import { useApp } from '@/context/AppContext';
 
 export function AiFab() {
@@ -13,7 +13,7 @@ export function AiFab() {
 
   return (
     <Pressable
-      onPress={() => router.push('/(tabs)/advisor')}
+      onPress={() => router.push('/advisor')}
       onLongPress={toggleNotchVisible}
       style={({ pressed }) => [styles.wrapper, pressed && styles.pressed]}
       accessibilityRole="button"
@@ -33,13 +33,9 @@ const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
     right: 18,
-    bottom: 18,
+    bottom: 96,
     zIndex: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 8,
+    borderRadius: 30,
   },
   circle: {
     width: 56,
@@ -49,6 +45,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.65)',
+    ...Shadows.colored('rgba(15, 107, 122, 0.4)'),
   },
   pressed: {
     transform: [{ scale: 0.94 }],

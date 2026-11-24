@@ -3,34 +3,55 @@ import { Bell, ChevronDown, MapPin } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { Colors, Radius, Shadows, Spacing } from '@/constants/colors';
+import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 
-export function TopHeader() {
+function greetingKey(): 'greetingMorning' | 'greetingAfternoon' | 'greetingEvening' {
+  const h = new Date().getHours();
+  if (h < 12) return 'greetingMorning';
+  if (h < 17) return 'greetingAfternoon';
+  return 'greetingEvening';
+}
+
+export function TopHeader({ title }: { title?: string }) {
   const router = useRouter();
-  const { profile, alerts, showWeatherNotification } = useApp();
+  const { profile, unseenAlertCount, showWeatherNotification } = useApp();
+  const dict = t(profile.language);
+  const urgentCount = unseenAlertCount;
 
   return (
     <View style={styles.container}>
-      <Pressable
-        style={({ pressed }) => [styles.locationPill, pressed && styles.pressed]}
-        onPress={() => router.push('/farm-setup')}
-        accessibilityRole="button"
-        accessibilityLabel="Change farm location">
-        <MapPin size={18} color={Colors.primary} strokeWidth={2.2} />
-        <Text style={styles.locationText} numberOfLines={1}>
-          {profile.district}
+      <View style={styles.left}>
+        <Text style={styles.greeting} numberOfLines={1}>
+          {title ?? dict[greetingKey()]}
         </Text>
-        <ChevronDown size={16} color={Colors.textSecondary} strokeWidth={2.2} />
-      </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.locationRow, pressed && styles.pressed]}
+          onPress={() => router.push('/farm-setup')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={dict.changeLocation}>
+          <MapPin size={15} color={Colors.primary} strokeWidth={2.4} />
+          <Text style={styles.locationText} numberOfLines={1}>
+            {profile.district}
+            <Text style={styles.locationSub}> · {profile.sector}</Text>
+          </Text>
+          <ChevronDown size={15} color={Colors.textMuted} strokeWidth={2.4} />
+        </Pressable>
+      </View>
 
       <Pressable
         style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}
         onPress={showWeatherNotification}
         accessibilityRole="button"
-        accessibilityLabel="Show weather alert">
-        <Bell size={20} color={Colors.textPrimary} strokeWidth={2} />
-        {alerts.length > 0 && <View style={styles.unreadDot} />}
+        accessibilityLabel={dict.weatherAlert}>
+        <Bell size={21} color={Colors.textPrimary} strokeWidth={2.1} />
+        {urgentCount > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{urgentCount > 9 ? '9+' : urgentCount}</Text>
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -41,51 +62,71 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
     backgroundColor: Colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
+    gap: Spacing.md,
   },
-  locationPill: {
+  left: {
+    flex: 1,
+    gap: 2,
+  },
+  greeting: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.4,
+  },
+  locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.pillBg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    maxWidth: '72%',
+    gap: 5,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   locationText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: Colors.textPrimary,
+    flexShrink: 1,
+  },
+  locationSub: {
+    fontWeight: '500',
+    color: Colors.textSecondary,
   },
   bellButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: Radius.pill,
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.sm,
+  },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 3,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: Colors.danger,
+    borderWidth: 2,
+    borderColor: Colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unreadDot: {
-    position: 'absolute',
-    top: 10,
-    right: 11,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.danger,
+  badgeText: {
+    color: Colors.textWhite,
+    fontSize: 10,
+    fontWeight: '800',
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.8,
     transform: [{ scale: 0.97 }],
   },
 });

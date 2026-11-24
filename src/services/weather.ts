@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { t } from '@/constants/i18n';
 import { getDistrictCoordinates } from '@/services/rwandaLocations';
-import { AlertItem, DailyForecast, LanguageCode, WeatherData } from '@/types/app';
+import { DailyForecast, LanguageCode, WeatherData } from '@/types/app';
 
 const WEATHER_CACHE_KEY = 'muhinzi_weather_cache_v1';
 
@@ -169,109 +169,4 @@ export async function fetchWeatherForDistrict(
     }
     return getFallbackWeather(district, sector, lang);
   }
-}
-
-export function buildLocalWeatherAlerts(
-  weather: WeatherData,
-  lang: LanguageCode
-): AlertItem[] {
-  const { district, sector, rainMm } = weather;
-  const stormMm = Math.max(rainMm + 12, 25);
-
-  if (lang === 'rw') {
-    return [
-      {
-        id: `storm-${district}`,
-        title: 'Umuburo w’Imvura Nyinshi',
-        message: `Umuyaga mwinshi n’imvura ya ${stormMm}mm biteganyijwe nijoro muri ${district}. Rinda ingemwe zikiri nto.`,
-        timeLabel: 'Uyu munsi, 7:30 AM',
-        severity: 'danger',
-        district,
-        rainMm: stormMm,
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: `steady-${district}`,
-        title: 'Amakuru y’Imvura Iringaniye',
-        message: `Ubuhehere bw’ubutaka ni bwiza cyane ku gutera ibishyimbo bishisha muri ${sector} no mu nkengero.`,
-        timeLabel: 'Ejo hashize',
-        severity: 'info',
-        district,
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-      {
-        id: `maize-${district}`,
-        title: 'Tegereza Gutera Ibigori',
-        message: `Tegereza iminsi 2 ahantu hahanamye kugeza amazi y’isuri akamye neza.`,
-        timeLabel: 'Iminsi 3 ishize',
-        severity: 'warning',
-        district,
-        createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-      },
-    ];
-  }
-
-  if (lang === 'fr') {
-    return [
-      {
-        id: `storm-${district}`,
-        title: 'Alerte Orage Violent',
-        message: `Vents forts et ${stormMm}mm de pluie prévus ce soir à ${district}. Protégez les jeunes pousses.`,
-        timeLabel: "Aujourd'hui, 7:30",
-        severity: 'danger',
-        district,
-        rainMm: stormMm,
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: `steady-${district}`,
-        title: 'Pluies Régulières',
-        message: `Bonne humidité du sol pour planter les haricots grimpants à ${sector} et alentours.`,
-        timeLabel: 'Hier',
-        severity: 'info',
-        district,
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-      {
-        id: `maize-${district}`,
-        title: 'Attendre pour le Maïs',
-        message: `Attendez 2 jours sur les pentes raides jusqu’au drainage complet du ruissellement.`,
-        timeLabel: 'Il y a 3 jours',
-        severity: 'warning',
-        district,
-        createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-      },
-    ];
-  }
-
-  return [
-    {
-      id: `storm-${district}`,
-      title: 'Heavy Storm Warning',
-      message: `Strong winds and ${stormMm}mm rain expected tonight in ${district}. Secure young seedlings.`,
-      timeLabel: 'Today, 7:30 AM',
-      severity: 'danger',
-      district,
-      rainMm: stormMm,
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: `steady-${district}`,
-      title: 'Steady Rain Update',
-      message: `Good soil moisture for planting climbing beans across ${sector} and neighboring sectors.`,
-      timeLabel: 'Yesterday',
-      severity: 'info',
-      district,
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-    },
-    {
-      id: `maize-${district}`,
-      title: 'Wait to Plant Maize',
-      message: `Wait 2 days on steep slopes until excess runoff drains.`,
-      timeLabel: 'Nov 20',
-      severity: 'warning',
-      district,
-      createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-    },
-  ];
 }
