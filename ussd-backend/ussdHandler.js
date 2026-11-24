@@ -123,13 +123,13 @@ async function handleUssdRequest(db, body, options = {}) {
 
     if (parts.length === 0) {
       return (
-        `CON MuhinziAlert (*384*7507#)\n` +
-        `${farmer.district} - ${farmer.sector} (${farmer.village || farmer.cell || ''})\n` +
-        `1. Iteganyagihe / Today's Weather\n` +
-        `2. Inama zo gutera / Planting Tips\n` +
-        `3. Amakuru & SMS (${farmer.smsEnabled ? 'ON' : 'OFF'})\n` +
-        `4. Umwirondoro / My Farm Profile\n` +
-        `5. Hindura aho uhingira / Update Farm`
+        // Keep under the ~182-character USSD screen limit (longer replies fail the session)
+        `CON MuhinziAlert - ${farmer.district}\n` +
+        `1. Iteganyagihe/Weather\n` +
+        `2. Inama/Planting tips\n` +
+        `3. SMS (${farmer.smsEnabled ? 'ON' : 'OFF'})\n` +
+        `4. Umwirondoro/Profile\n` +
+        `5. Hindura/Update farm`
       );
     }
 

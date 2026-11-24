@@ -2,9 +2,18 @@
  * MuhinziAlert Africa's Talking USSD & SMS Webhook Server
  *
  * Endpoints:
- *   POST /ussd      -> Africa's Talking USSD Callback URL (*384*25#)
- *   POST /sms/send  -> Send SMS alert to one or more farmer phone numbers via Africa's Talking
- *   GET  /health    -> Health check
+ *   POST /ussd             -> Africa's Talking USSD Callback URL (*384*7507#)
+ *   GET  /health           -> Health check
+ *   POST /ai/generate      -> Gemini proxy for the app (key stays on the server)
+ *   POST /ai/live-token    -> single-use Gemini Live token for voice calls
+ *   POST /ai/tts, /ai/stt  -> ElevenLabs voice proxy
+ *   GET  /ai/status        -> which AI services are configured
+ *   POST /sms/subscribe    -> welcome SMS when a farmer turns SMS on in the app
+ *   POST /sms/alerts/run   -> (admin) run the heavy-rain SMS check now
+ *   POST /sms/send         -> (admin) free-form SMS
+ *
+ * Server env: GEMINI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, APP_API_KEY, ADMIN_API_KEY,
+ * AFRICASTALKING_API_KEY, AFRICASTALKING_USERNAME, EXPO_PUBLIC_FIREBASE_*, SMS_ALERT_INTERVAL_HOURS
  *
  * Run with: npm run ussd:start
  */
@@ -15,10 +24,13 @@ const path = require('path');
 const querystring = require('querystring');
 
 const { initializeApp, getApps } = require('firebase/app');
-const { doc, getDoc, getFirestore, setDoc } = require('firebase/firestore');
+const { collection, doc, getDoc, getDocs, getFirestore, query, setDoc, where } = require('firebase/firestore');
 
 const { sendAfricasTalkingSms } = require('./africasTalking');
 const { handleUssdRequest } = require('./ussdHandler');
+const aiProxy = require('./aiProxy');
+const { checkAdmin, checkAppKey, rateLimit } = require('./security');
+const { runRainAlerts, startRainAlertSchedule, subscribe } = require('./smsAlerts');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -49,6 +61,10 @@ function createFirestoreAdapter() {
     console.warn('[USSD] Firebase env vars missing — using in-memory store fallback.');
     const memoryStore = new Map();
     return {
+      listSmsFarmers: async () =>
+        [...memoryStore.entries()]
+          .filter(([k, v]) => k.startsWith('farmers/') && v.smsEnabled)
+          .map(([k, v]) => ({ id: k.slice(8), ...v })),
       collection: (colName) => ({
         doc: (id) => ({
           get: async () => {
@@ -78,6 +94,10 @@ function createFirestoreAdapter() {
   const firestore = getFirestore(app);
 
   return {
+    listSmsFarmers: async () => {
+      const snap = await getDocs(query(collection(firestore, 'farmers'), where('smsEnabled', '==', true)));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
     collection: (colName) => ({
       doc: (id) => ({
         get: async () => {
@@ -99,14 +119,115 @@ function readBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
+      if (raw.length > 8 * 1024 * 1024) {
+        reject(new Error('body too large'));
+        req.destroy();
+      }
     });
     req.on('end', () => resolve(raw));
     req.on('error', reject);
   });
 }
 
+/** USSD screens over ~182 characters make the gateway fail the session: drop detail lines to fit. */
+const USSD_MAX = 182;
+function fitUssd(text) {
+  const prefix = text.startsWith('CON ') || text.startsWith('END ') ? text.slice(0, 4) : '';
+  let body = prefix ? text.slice(4) : text;
+  if (body.length <= USSD_MAX) return text;
+  const lines = body.split('\n');
+  while (lines.length > 2 && lines.join('\n').length > USSD_MAX) lines.splice(1, 1); // keep title + last option
+  body = lines.join('\n').slice(0, USSD_MAX);
+  console.warn('[USSD] reply trimmed to', USSD_MAX, 'chars');
+  return prefix + body;
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req) {
+  const raw = await readBody(req);
+  return JSON.parse(raw || '{}');
+}
+
 const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
+
+  // CORS (the Expo web build calls this API from the browser)
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-key, x-admin-key');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  // ---------- App AI / voice proxy ----------
+  if (url.startsWith('/ai/')) {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    try {
+      if (req.method === 'GET' && url === '/ai/status') return aiProxy.status(res);
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
+      if (url === '/ai/generate') {
+        if (!rateLimit(req, 'gen', 40, 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        return await aiProxy.generate(res, await readJson(req));
+      }
+      if (url === '/ai/live-token') {
+        if (!rateLimit(req, 'live', 6, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        return await aiProxy.liveToken(res);
+      }
+      if (url === '/ai/tts') {
+        if (!rateLimit(req, 'tts', 30, 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        return await aiProxy.tts(res, await readJson(req));
+      }
+      if (url === '/ai/stt') {
+        if (!rateLimit(req, 'stt', 20, 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        return await aiProxy.stt(res, await readJson(req));
+      }
+      return sendJson(res, 404, { error: 'Not Found' });
+    } catch (err) {
+      console.error('[AI]', err);
+      return sendJson(res, 500, { error: 'ai proxy failed' });
+    }
+  }
+
+  // Africa's Talking "Events" callback: end-of-session reports (set this URL in the dashboard)
+  if (req.method === 'POST' && url === '/ussd/events') {
+    try {
+      const ev = querystring.parse(await readBody(req));
+      console.log('[USSD event]', ev.status || '', ev.phoneNumber || '', ev.errorMessage || '', `hops=${ev.hopsCount || ''}`);
+    } catch {
+      // ignore malformed events
+    }
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+    return;
+  }
+
+  // ---------- SMS from the app (server writes the text) ----------
+  if (req.method === 'POST' && url === '/sms/subscribe') {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!rateLimit(req, 'sub', 5, 60 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const result = await subscribe(db, await readJson(req));
+      return sendJson(res, result.status, result.body);
+    } catch (err) {
+      console.error('[SMS subscribe]', err);
+      return sendJson(res, 500, { ok: false, error: 'subscribe failed' });
+    }
+  }
+
+  if (req.method === 'POST' && url === '/sms/alerts/run') {
+    if (!checkAdmin(req)) return sendJson(res, 401, { error: 'admin key required' });
+    try {
+      return sendJson(res, 200, await runRainAlerts(db));
+    } catch (err) {
+      return sendJson(res, 500, { error: String(err) });
+    }
+  }
 
   if (req.method === 'GET' && (url === '/health' || url === '/')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -145,7 +266,7 @@ const server = http.createServer(async (req, res) => {
       });
 
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(responseText);
+      res.end(fitUssd(responseText));
     } catch (err) {
       console.error('[USSD ERROR]', err);
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -156,6 +277,7 @@ const server = http.createServer(async (req, res) => {
 
   // Send SMS Alert via Africa's Talking
   if (req.method === 'POST' && url === '/sms/send') {
+    if (!checkAdmin(req)) return sendJson(res, 401, { sent: false, error: 'admin key required' });
     try {
       const raw = await readBody(req);
       const body = JSON.parse(raw || '{}');
@@ -183,4 +305,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   • USSD Callback URL : POST http://localhost:${PORT}/ussd`);
   console.log(`   • Send SMS Endpoint : POST http://localhost:${PORT}/sms/send`);
   console.log(`   • Health Check      : GET  http://localhost:${PORT}/health\n`);
+  startRainAlertSchedule(db);
 });
