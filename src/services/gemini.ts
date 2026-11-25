@@ -151,6 +151,10 @@ export function getSmartFallbackReply(
   const telemetry = computeFarmTelemetry(district, weather, language);
   const cropList = profile.crops.map((c) => getCropDisplayName(c, language)).join(', ');
 
+  // Weather questions ("will it rain tomorrow?", "weather on Friday", "this week") → real forecast
+  const forecastAnswer = answerForecastQuestion(q, profile, weather);
+  if (forecastAnswer) return forecastAnswer;
+
   if (language === 'rw') {
     if (q.includes('idea') || q.includes('ibitekerezo') || q.includes('inyungu') || q.includes('vanga')) {
       return `Ibitekerezo 3 by'ubuhinzi muri ${district} (${telemetry.zone.name.rw}): 1) Vanga ibishyimbo bishisha n'ibigori kugira ngo ubutaka burusheho kurumbuka. 2) Koresha isaso y'ibyatsi ku ${cropList} irinda ubuhehere. 3) Siba imiringoti ikikije umurima ifata amazi y'imvura (${telemetry.cumulativeRainMm}mm mu minsi 7).`;
@@ -187,7 +191,7 @@ export function getSmartFallbackReply(
     return `In ${sector} (${district}), apply organic compost or basal NPK for ${cropList} right before gentle showers (${rainMm}mm). Avoid applying before heavy storms (>25mm) so nutrients stay in the root zone.`;
   }
 
-  return `In ${sector} (${telemetry.zone.name.en}), today is a ${telemetry.plantingVerdict.toLowerCase()} window (${telemetry.plantingScore}/100) for ${cropList}. Live Meteo shows ${steadyRainDays} rainy days (${rainMm}mm today, ${rainChance}% chance) and ${temperature}°C.`;
+  return `In ${sector} (${telemetry.zone.name.en}), planting conditions today: ${telemetry.plantingVerdict.toLowerCase()} (${telemetry.plantingScore}/100) for ${cropList}. Live Meteo shows ${steadyRainDays} rainy days (${rainMm}mm today, ${rainChance}% chance) and ${temperature}°C.`;
 }
 
 export async function askGeminiFarmAdvisor(
@@ -490,4 +494,68 @@ export async function transcribeAudioWithGemini(
   );
   const text = result?.text?.replace(/^["'“]|["'”]$/g, '').trim();
   return text ? text : null;
+}
+
+// ---------- Offline weather answers from the real 7-day forecast ----------
+
+const DAY_ALIASES: string[][] = [
+  ['sunday', 'dimanche', 'cyumweru'],
+  ['monday', 'lundi', 'mbere'],
+  ['tuesday', 'mardi', 'kabiri'],
+  ['wednesday', 'mercredi', 'gatatu'],
+  ['thursday', 'jeudi', 'kane'],
+  ['friday', 'vendredi', 'gatanu'],
+  ['saturday', 'samedi', 'gatandatu'],
+];
+
+/** Answers rain/weather questions for today, tomorrow, a named day or the week. Null if not a weather question. */
+export function answerForecastQuestion(
+  question: string,
+  profile: FarmProfile,
+  weather: WeatherData
+): string | null {
+  const q = question.toLowerCase();
+  const isWeather =
+    /(rain|weather|forecast|temperature|hot|cold|sun|storm|imvura|ikirere|iteganyagihe|ubushyuhe|izuba|pluie|météo|meteo|temps|pleuvoir|orage)/.test(q);
+  if (!isWeather || weather.forecast.length === 0) return null;
+
+  const lang = profile.language;
+  const days = weather.forecast;
+  const L = (en: string, rw: string, fr: string) => (lang === 'rw' ? rw : lang === 'fr' ? fr : en);
+
+  const describe = (d: (typeof days)[number], label: string) => {
+    const wet = d.rainChance >= 60 ? 'likely' : d.rainChance >= 30 ? 'possible' : 'unlikely';
+    const tip =
+      d.rainMm >= 20
+        ? L(' Heavy rain: clear drainage channels and hold off on fertilizer.', ' Imvura nyinshi: siba imiringoti kandi utegereze gushyira ifumbire.', ' Forte pluie : dégagez les rigoles et reportez l’engrais.')
+        : d.rainChance < 30
+          ? L(' A good dry day for weeding.', ' Ni umunsi mwiza wo kubagara.', ' Bonne journée sèche pour désherber.')
+          : '';
+    return L(
+      `${label} in ${profile.district}: rain is ${wet} (${d.rainChance}% chance, about ${d.rainMm}mm), ${d.tempMin}–${d.tempMax}°C.${tip}`,
+      `${label} muri ${profile.district}: amahirwe y'imvura ni ${d.rainChance}% (hafi ${d.rainMm}mm), ubushyuhe ${d.tempMin}–${d.tempMax}°C.${tip}`,
+      `${label} à ${profile.district} : ${d.rainChance}% de risque de pluie (environ ${d.rainMm}mm), ${d.tempMin}–${d.tempMax}°C.${tip}`
+    );
+  };
+
+  // Which day is being asked about?
+  if (/(tomorrow|ejo|demain)/.test(q) && days[1]) {
+    return describe(days[1], L('Tomorrow', 'Ejo', 'Demain'));
+  }
+  const dayIdx = DAY_ALIASES.findIndex((aliases) => aliases.some((a) => q.includes(a)));
+  if (dayIdx >= 0) {
+    const hit = days.find((d) => new Date(`${d.date}T12:00:00`).getDay() === dayIdx);
+    if (hit) return describe(hit, hit.dayLabel);
+  }
+  if (/(week|days|icyumweru|iminsi|semaine|jours)/.test(q)) {
+    const wettest = [...days].sort((a, b) => b.rainMm - a.rainMm)[0];
+    const driest = [...days].sort((a, b) => a.rainChance - b.rainChance)[0];
+    const total = days.reduce((s, d) => s + d.rainMm, 0);
+    return L(
+      `This week in ${profile.district}: about ${total}mm of rain over ${weather.steadyRainDays} rainy days. Wettest: ${wettest.dayLabel} (${wettest.rainMm}mm). Driest: ${driest.dayLabel} (${driest.rainChance}%), best for weeding.`,
+      `Iki cyumweru muri ${profile.district}: imvura ya hafi ${total}mm mu minsi ${weather.steadyRainDays}. Myinshi: ${wettest.dayLabel} (${wettest.rainMm}mm). Mike: ${driest.dayLabel} (${driest.rainChance}%), ni wo mwiza wo kubagara.`,
+      `Cette semaine à ${profile.district} : environ ${total}mm de pluie sur ${weather.steadyRainDays} jours. Plus pluvieux : ${driest.dayLabel === wettest.dayLabel ? wettest.dayLabel : wettest.dayLabel} (${wettest.rainMm}mm). Plus sec : ${driest.dayLabel} (${driest.rainChance}%), idéal pour désherber.`
+    );
+  }
+  return describe(days[0], L('Today', 'Uyu munsi', "Aujourd'hui"));
 }

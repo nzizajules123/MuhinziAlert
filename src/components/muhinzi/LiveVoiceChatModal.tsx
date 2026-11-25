@@ -11,13 +11,15 @@ import { File } from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   CalendarCheck,
-  Headphones,
+  ChevronDown,
+  CloudSun,
+  Leaf,
+  MessageSquareText,
   Mic,
+  MicOff,
   PhoneOff,
   Repeat,
   Sparkles,
-  Square,
-  Volume2,
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,13 +39,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
-import { isElevenLabsConfigured, synthesizeSpeech, transcribeSpeech, voiceName } from '@/services/elevenlabs';
 import { buildCompanionPrompt, buildOpeningLine } from '@/services/companion';
+import { isElevenLabsConfigured, synthesizeSpeech, transcribeSpeech, voiceName } from '@/services/elevenlabs';
 import { executeAgentTool, FARM_TOOL_DECLARATIONS, runFarmAgent } from '@/services/farmAgent';
+import { transcribeAudioWithGemini } from '@/services/gemini';
 import { isLiveVoiceSupported, LiveState, LiveVoiceSession } from '@/services/geminiLive';
 import { loadNotes } from '@/services/storage';
-import { transcribeAudioWithGemini } from '@/services/gemini';
 import { AgentAction, ChatMessage } from '@/types/app';
+
+/**
+ * Live voice call with Muhinzi. A full-screen "call" with a reactive orb, live
+ * captions, suggestions, mute, transcript and end-call controls.
+ * Gemini Live (speech-to-speech) on phones; on web / if Live fails, a standard
+ * record → answer → speak loop. Voices come from the server (Kore / ElevenLabs).
+ */
 
 type VoicePhase = 'idle' | 'connecting' | 'listening' | 'transcribing' | 'answering' | 'speaking';
 
@@ -67,6 +76,22 @@ const SPEECH_DB = -42;
 const SILENCE_MS = 1500;
 const NO_SPEECH_TIMEOUT_MS = 9000;
 const MAX_RECORDING_MS = 30000;
+
+// Orb colours per state (always-dark call screen)
+const ORB_COLORS: Record<'listening' | 'speaking' | 'busy' | 'idle' | 'muted', readonly [string, string, string]> = {
+  listening: ['#B6F7A8', '#4CC46A', '#1E7A44'],
+  speaking: ['#9BE3FF', '#2FA4E0', '#0F6B7A'],
+  busy: ['#56645A', '#34423A', '#1E2A22'],
+  idle: ['#4C8F52', '#2C5F36', '#173B23'],
+  muted: ['#6B5F5F', '#4A3F3F', '#2A2222'],
+};
+const GLOW: Record<keyof typeof ORB_COLORS, string> = {
+  listening: 'rgba(124, 242, 154, 0.35)',
+  speaking: 'rgba(94, 200, 255, 0.35)',
+  busy: 'rgba(160, 180, 165, 0.18)',
+  idle: 'rgba(124, 242, 154, 0.18)',
+  muted: 'rgba(255, 138, 128, 0.2)',
+};
 
 async function uriToBase64(uri: string): Promise<{ base64: string; mimeType: string }> {
   if (Platform.OS === 'web') {
@@ -136,6 +161,9 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
   const liveActions = useRef<AgentAction[]>([]);
 
   const [pulseAnim] = useState(() => new Animated.Value(1));
+  const [levelAnim] = useState(() => new Animated.Value(0));
+  const [muted, setMuted] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -373,6 +401,9 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
         onExchange(user, model, actions);
       },
       onToolCall: (name, args) => executeAgentTool(name, args, toolCtx),
+      onLevel: (level) => {
+        Animated.timing(levelAnim, { toValue: level, duration: 90, useNativeDriver: true }).start();
+      },
     });
     sessionRef.current = session;
     await session.start({
@@ -408,8 +439,8 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
     if (phase === 'listening' || phase === 'speaking') {
       const loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.16, duration: 650, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 650, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.06, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
         ])
       );
       loop.start();
@@ -442,6 +473,8 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
     }
     setPhase('idle');
     setErrorMsg(null);
+    setMuted(false);
+    setShowTranscript(false);
     onClose();
   };
 
@@ -472,286 +505,481 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
       ? Math.max(0.08, Math.min(1, (metering + 60) / 50))
       : 0;
 
+  // Standard mode: drive the orb from the recorder's metering
+  useEffect(() => {
+    if (!liveMode) levelAnim.setValue(level);
+  }, [level, liveMode, levelAnim]);
+
+  const toggleMute = () => {
+    setMuted((m) => {
+      sessionRef.current?.setMuted(!m);
+      return !m;
+    });
+  };
+
+  /** Tapped a suggestion: ask it as if spoken. */
+  const askSuggestion = (text: string) => {
+    setErrorMsg(null);
+    if (liveMode) {
+      if (sessionRef.current?.active) sessionRef.current.say(text, true);
+      return;
+    }
+    if (phaseRef.current === 'listening') recorder.stop().catch(() => undefined);
+    answer(text);
+  };
+
+  // ---------- Call UI state ----------
+  const orbKey: keyof typeof ORB_COLORS =
+    liveMode && muted && phase === 'listening'
+      ? 'muted'
+      : phase === 'listening'
+        ? 'listening'
+        : phase === 'speaking'
+          ? 'speaking'
+          : busy
+            ? 'busy'
+            : 'idle';
+
+  const title =
+    phase === 'connecting'
+      ? dict.voiceConnecting
+      : phase === 'listening'
+        ? liveMode && muted
+          ? dict.voiceMuted
+          : dict.voiceListeningTitle
+        : phase === 'speaking'
+          ? dict.voiceSpeakingTitle
+          : phase === 'transcribing' || phase === 'answering'
+            ? dict.voiceThinkingTitle
+            : dict.voiceReady;
+
+  const lastAssistant = [...turns].reverse().find((turn) => turn.role === 'assistant');
+  const captionMain = liveModel || (liveUser ? '' : lastAssistant?.text ?? '');
+  const captionActions = !liveModel && !liveUser ? lastAssistant?.actions ?? [] : [];
+  const showSuggestions = turns.length === 0 && !liveUser && !liveModel && phase !== 'connecting';
+  const suggestions = [dict.quickWhatToday, dict.voiceRainTomorrow, dict.quickPlanWeek];
+  const engineLabel = liveMode ? `Live · Kore` : serverVoice;
+
+  // Rings grow with loudness (mic while listening, voice while speaking)
+  const ring = (i: number) => ({
+    transform: [
+      {
+        scale: Animated.add(
+          pulseAnim,
+          levelAnim.interpolate({ inputRange: [0, 1], outputRange: [0.02 * i, 0.22 + 0.16 * i] })
+        ),
+      },
+    ],
+    opacity: levelAnim.interpolate({ inputRange: [0, 1], outputRange: [0.32 - i * 0.08, 0.7 - i * 0.15] }),
+  });
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={handleEnd}>
-      <SafeAreaView style={styles.container}>
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <View style={styles.livePill}>
-            <View style={[styles.liveDot, phase !== 'idle' && styles.liveDotActive]} />
-            <Text style={styles.livePillText} numberOfLines={1}>
-              {dict.liveVoiceChat} · {profile.district} {weather.temperature}°C
-            </Text>
+      <LinearGradient colors={['#06140D', '#0B2A1C', '#0C3A3C']} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.flex}>
+        <SafeAreaView style={styles.container}>
+          {/* Header */}
+          <View style={styles.header}>
+            <Pressable onPress={handleEnd} style={styles.roundBtn} hitSlop={10} accessibilityLabel={dict.endVoiceChat}>
+              <ChevronDown size={22} color="#E6F2E8" strokeWidth={2.4} />
+            </Pressable>
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle}>Muhinzi</Text>
+              <View style={styles.headerStatus}>
+                <View style={[styles.statusDot, phase !== 'idle' && styles.statusDotLive]} />
+                <Text style={styles.headerSub} numberOfLines={1}>
+                  {engineLabel}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.weatherChip}>
+              <CloudSun size={14} color="#BFE9C7" strokeWidth={2.2} />
+              <Text style={styles.weatherText}>{weather.temperature}°</Text>
+            </View>
           </View>
-          <Pressable onPress={handleEnd} style={styles.closeBtn} hitSlop={10} accessibilityLabel={dict.endVoiceChat}>
-            <X size={22} color={Colors.textWhite} />
-          </Pressable>
-        </View>
 
-        <View style={styles.chipRow}>
-          {!liveMode && (
-          <Pressable
-            onPress={() => setHandsFree((v) => !v)}
-            style={[styles.chip, handsFree && styles.chipOn]}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: handsFree }}>
-            <Repeat size={13} color={handsFree ? Colors.notchBg : Colors.notchMintText} strokeWidth={2.4} />
-            <Text style={[styles.chipText, handsFree && styles.chipTextOn]}>{dict.voiceHandsFree}</Text>
-          </Pressable>
-          )}
-          <View style={styles.chip}>
-            <Headphones size={13} color={Colors.notchMintText} strokeWidth={2.4} />
-            <Text style={styles.chipText}>{liveMode ? `${dict.voiceLive} · Kore` : serverVoice}</Text>
-          </View>
-        </View>
-
-        {/* Conversation */}
-        <ScrollView
-          ref={scrollRef}
-          style={styles.flex}
-          contentContainerStyle={styles.conversationArea}
-          showsVerticalScrollIndicator={false}>
-          {turns.length === 0 && !liveUser && !liveModel ? (
-            <View style={styles.hintWrap}>
-              <Text style={styles.hintTitle}>MuhinziAlert Voice AI</Text>
-              <Text style={styles.hintSub}>{dict.voiceChatHint}</Text>
-              <Text style={styles.hintSmall}>
-                {dict.quickWhatToday} · {dict.quickRemind}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.exchangeList}>
-              {turns.map((turn) =>
-                turn.role === 'user' ? (
-                  <View key={turn.id} style={styles.transcriptCard}>
-                    <Text style={styles.transcriptLabel}>{dict.voiceYou}</Text>
-                    <Text style={styles.transcriptText}>{turn.text}</Text>
-                  </View>
-                ) : (
-                  <View key={turn.id} style={styles.replyCard}>
-                    <View style={styles.replyHeader}>
-                      <Sparkles size={14} color={Colors.notchMintText} />
-                      <Text style={styles.replyLabel}>MuhinziAlert AI</Text>
-                    </View>
-                    <Text style={styles.replyText}>{turn.text}</Text>
-                    {turn.actions?.map((action, idx) => (
-                      <View key={idx} style={styles.actionRow}>
-                        <CalendarCheck size={14} color={Colors.notchMintText} strokeWidth={2.4} />
-                        <Text style={styles.actionText} numberOfLines={2}>
-                          {action.kind === 'plan_created'
-                            ? dict.actionPlanned.replace('{n}', action.label)
-                            : `${action.kind === 'task_completed' ? dict.actionDone : action.kind === 'task_deleted' ? dict.actionRemoved : dict.actionAdded}: ${action.label}`}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )
-              )}
-            </View>
-          )}
-          {(liveUser || liveModel) && (
-            <View style={[styles.exchangeList, turns.length > 0 && styles.liveCaptions]}>
-              {!!liveUser && (
-                <View style={[styles.transcriptCard, styles.captionLive]}>
-                  <Text style={styles.transcriptLabel}>{dict.voiceYou}</Text>
-                  <Text style={styles.transcriptText}>{liveUser}</Text>
-                </View>
-              )}
-              {!!liveModel && (
-                <View style={[styles.replyCard, styles.captionLive]}>
-                  <View style={styles.replyHeader}>
-                    <Sparkles size={14} color={Colors.notchMintText} />
-                    <Text style={styles.replyLabel}>MuhinziAlert AI</Text>
-                  </View>
-                  <Text style={styles.replyText}>{liveModel}</Text>
-                </View>
-              )}
-            </View>
-          )}
-        </ScrollView>
-
-        {/* Voice orb */}
-        <View style={styles.orbSection}>
-          {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
-
-          <Animated.View style={[styles.orbRing, { transform: [{ scale: pulseAnim }] }]}>
-            {level > 0 && (
-              <View style={[styles.levelRing, { transform: [{ scale: 1 + level * 0.35 }], opacity: 0.25 + level * 0.5 }]} />
-            )}
+          {/* Orb */}
+          <View style={styles.stage}>
+            <View style={[styles.glow, { backgroundColor: GLOW[orbKey] }]} />
+            {[2, 1, 0].map((i) => (
+              <Animated.View
+                key={i}
+                pointerEvents="none"
+                style={[styles.ring, { borderColor: ORB_COLORS[orbKey][1] }, ring(i)]}
+              />
+            ))}
             <Pressable
               onPress={handleOrbPress}
               disabled={busy}
               style={({ pressed }) => [pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={statusText}>
-              <LinearGradient
-                colors={phase === 'listening' ? ['#D32F2F', '#E65100'] : [Colors.aiGreen, Colors.aiTeal, Colors.aiBlue]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.orbCircle}>
+              <LinearGradient colors={ORB_COLORS[orbKey]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.orb}>
+                <View style={styles.orbShine} />
                 {busy ? (
-                  <ActivityIndicator size="large" color={Colors.textWhite} />
-                ) : phase === 'listening' ? (
-                  <Square size={34} color={Colors.textWhite} fill={Colors.textWhite} />
+                  <ActivityIndicator size="large" color="#FFFFFF" />
                 ) : phase === 'speaking' ? (
-                  <Volume2 size={40} color={Colors.textWhite} strokeWidth={2.2} />
+                  <Leaf size={46} color="#FFFFFF" strokeWidth={2} />
+                ) : liveMode && muted ? (
+                  <MicOff size={42} color="#FFFFFF" strokeWidth={2.2} />
                 ) : (
-                  <Mic size={40} color={Colors.textWhite} strokeWidth={2.2} />
+                  <Mic size={42} color="#FFFFFF" strokeWidth={2.2} />
                 )}
               </LinearGradient>
             </Pressable>
-          </Animated.View>
+          </View>
 
-          <Text style={styles.statusText}>{statusText}</Text>
-        </View>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.hint}>{statusText}</Text>
 
-        <View style={styles.footer}>
-          <Pressable style={({ pressed }) => [styles.endBtn, pressed && styles.pressed]} onPress={handleEnd}>
-            <PhoneOff size={19} color={Colors.textWhite} strokeWidth={2.2} />
-            <Text style={styles.endBtnText}>{dict.endVoiceChat}</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+          {/* Live captions */}
+          <View style={styles.captions}>
+            {!!liveUser && (
+              <Text style={styles.captionUser} numberOfLines={2}>
+                “{liveUser}”
+              </Text>
+            )}
+            {!!captionMain && (
+              <ScrollView style={styles.captionScroll} contentContainerStyle={styles.captionScrollContent} showsVerticalScrollIndicator={false}>
+                <Text style={styles.captionMain}>{captionMain}</Text>
+              </ScrollView>
+            )}
+            {captionActions.map((action, idx) => (
+              <View key={idx} style={styles.actionChip}>
+                <CalendarCheck size={14} color="#BFF5C8" strokeWidth={2.4} />
+                <Text style={styles.actionText} numberOfLines={1}>
+                  {action.kind === 'plan_created'
+                    ? dict.actionPlanned.replace('{n}', action.label)
+                    : `${action.kind === 'task_completed' ? dict.actionDone : action.kind === 'task_deleted' ? dict.actionRemoved : dict.actionAdded}: ${action.label}`}
+                </Text>
+              </View>
+            ))}
+            {showSuggestions && (
+              <View style={styles.suggestions}>
+                <Text style={styles.suggestLabel}>{dict.voiceTryAsking}</Text>
+                {suggestions.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => askSuggestion(s)}
+                    style={({ pressed }) => [styles.suggestChip, pressed && styles.pressed]}>
+                    <Sparkles size={13} color="#BFE9C7" strokeWidth={2.4} />
+                    <Text style={styles.suggestText} numberOfLines={1}>
+                      {s}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+
+          {!!errorMsg && (
+            <View style={styles.errorPill}>
+              <Text style={styles.errorText}>{errorMsg}</Text>
+            </View>
+          )}
+
+          {/* Controls */}
+          <View style={styles.controls}>
+            {liveMode ? (
+              <ControlButton
+                icon={muted ? <MicOff size={22} color="#FFFFFF" /> : <Mic size={22} color="#FFFFFF" />}
+                label={muted ? dict.voiceUnmute : dict.voiceMute}
+                active={muted}
+                onPress={toggleMute}
+              />
+            ) : (
+              <ControlButton
+                icon={<Repeat size={22} color="#FFFFFF" />}
+                label={dict.voiceHandsFree}
+                active={handsFree}
+                onPress={() => setHandsFree((v) => !v)}
+              />
+            )}
+            <View style={styles.endWrap}>
+              <Pressable
+                onPress={handleEnd}
+                style={({ pressed }) => [styles.endBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={dict.endVoiceChat}>
+                <PhoneOff size={28} color="#FFFFFF" strokeWidth={2.2} />
+              </Pressable>
+              <Text style={styles.controlLabel}>{dict.voiceEnd}</Text>
+            </View>
+            <ControlButton
+              icon={<MessageSquareText size={22} color="#FFFFFF" />}
+              label={dict.voiceTranscript}
+              badge={turns.length > 0 ? Math.ceil(turns.length / 2) : undefined}
+              onPress={() => setShowTranscript(true)}
+            />
+          </View>
+        </SafeAreaView>
+
+        {/* Transcript sheet */}
+        {showTranscript && (
+          <View style={styles.sheetBackdrop}>
+            <Pressable style={styles.flex} onPress={() => setShowTranscript(false)} />
+            <View style={styles.sheet}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>{dict.voiceTranscript}</Text>
+                <Pressable onPress={() => setShowTranscript(false)} style={styles.roundBtnSmall} hitSlop={10}>
+                  <X size={18} color="#E6F2E8" />
+                </Pressable>
+              </View>
+              <ScrollView ref={scrollRef} contentContainerStyle={styles.sheetList} showsVerticalScrollIndicator={false}>
+                {turns.map((turn) =>
+                  turn.role === 'user' ? (
+                    <View key={turn.id} style={styles.userBubble}>
+                      <Text style={styles.userBubbleText}>{turn.text}</Text>
+                    </View>
+                  ) : (
+                    <View key={turn.id} style={styles.aiBubble}>
+                      <View style={styles.aiBubbleHeader}>
+                        <Sparkles size={13} color="#A8F0A0" />
+                        <Text style={styles.aiBubbleLabel}>Muhinzi</Text>
+                      </View>
+                      <Text style={styles.aiBubbleText}>{turn.text}</Text>
+                    </View>
+                  )
+                )}
+              </ScrollView>
+            </View>
+          </View>
+        )}
+      </LinearGradient>
     </Modal>
+  );
+}
+
+function ControlButton({
+  icon,
+  label,
+  active,
+  badge,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  active?: boolean;
+  badge?: number;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.controlWrap}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.controlBtn, active && styles.controlBtnActive, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!active }}>
+        {icon}
+        {!!badge && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{badge}</Text>
+          </View>
+        )}
+      </Pressable>
+      <Text style={styles.controlLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: {
-    flex: 1,
-    backgroundColor: Colors.notchBg,
-    paddingHorizontal: 20,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 12,
-    paddingBottom: 10,
-    gap: 10,
-  },
-  livePill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#2B3028',
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#3E453A',
-  },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#6B7468' },
-  liveDotActive: { backgroundColor: '#7CFC8A' },
-  livePillText: { flex: 1, color: Colors.notchMintText, fontSize: 13, fontWeight: '700' },
-  closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#2B3028',
+  container: { flex: 1, paddingHorizontal: 22 },
+
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 },
+  roundBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  chip: {
+  roundBtnSmall: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenter: { flex: 1, alignItems: 'center' },
+  headerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.3 },
+  headerStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#6B7A6E' },
+  statusDotLive: { backgroundColor: '#7CFC8A' },
+  headerSub: { color: '#9FB8A6', fontSize: 12, fontWeight: '700' },
+  weatherChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#3E453A',
+    gap: 5,
+    height: 34,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  chipOn: { backgroundColor: Colors.notchMintText, borderColor: Colors.notchMintText },
-  chipText: { color: Colors.notchMintText, fontSize: 12, fontWeight: '800' },
-  chipTextOn: { color: Colors.notchBg },
-  conversationArea: { flexGrow: 1, justifyContent: 'flex-end', paddingVertical: 12 },
-  hintWrap: { alignItems: 'center', gap: 10, paddingHorizontal: 16, flexGrow: 1, justifyContent: 'center' },
-  hintTitle: { color: Colors.textWhite, fontSize: 24, fontWeight: '800', textAlign: 'center' },
-  hintSub: { color: '#B8C2B4', fontSize: 15, textAlign: 'center', lineHeight: 22 },
-  hintSmall: { color: '#8C978A', fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 4 },
-  exchangeList: { gap: 12 },
-  liveCaptions: { marginTop: 12 },
-  captionLive: { opacity: 0.92, borderStyle: 'dashed' },
-  transcriptCard: {
+  weatherText: { color: '#E6F2E8', fontSize: 13, fontWeight: '800' },
+
+  stage: { height: 280, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.9 },
+  ring: { position: 'absolute', width: 168, height: 168, borderRadius: 84, borderWidth: 2 },
+  orb: {
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    boxShadow: '0px 18px 40px rgba(0,0,0,0.45)',
+  },
+  orbShine: {
+    position: 'absolute',
+    top: 10,
+    left: 22,
+    width: 70,
+    height: 40,
+    borderRadius: 35,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    transform: [{ rotate: '-20deg' }],
+  },
+
+  title: { color: '#FFFFFF', fontSize: 24, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3 },
+  hint: { color: '#9FB8A6', fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 6 },
+
+  captions: { flex: 1, marginTop: 18, alignItems: 'center', gap: 10 },
+  captionUser: { color: '#A8F0A0', fontSize: 15, fontStyle: 'italic', textAlign: 'center', opacity: 0.9 },
+  captionScroll: { alignSelf: 'stretch', flexGrow: 0, maxHeight: 190 },
+  captionScrollContent: { flexGrow: 1, justifyContent: 'center' },
+  captionMain: { color: '#F4FAF5', fontSize: 20, lineHeight: 28, fontWeight: '600', textAlign: 'center' },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    maxWidth: '100%',
+    backgroundColor: 'rgba(168, 240, 160, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(168, 240, 160, 0.25)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  actionText: { color: '#D8F8DD', fontSize: 13, fontWeight: '700', flexShrink: 1 },
+
+  suggestions: { alignSelf: 'stretch', alignItems: 'center', gap: 8 },
+  suggestLabel: {
+    color: '#7F9886',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  suggestChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    maxWidth: '100%',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  suggestText: { color: '#E6F2E8', fontSize: 14, fontWeight: '700', flexShrink: 1 },
+
+  errorPill: {
+    alignSelf: 'center',
+    backgroundColor: 'rgba(255, 138, 128, 0.14)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  errorText: { color: '#FFB4AB', fontSize: 13, fontWeight: '700', textAlign: 'center' },
+
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-around',
+    paddingTop: 10,
+    paddingBottom: 18,
+  },
+  controlWrap: { alignItems: 'center', gap: 8, width: 84 },
+  controlBtn: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlBtnActive: { backgroundColor: 'rgba(168, 240, 160, 0.28)' },
+  controlLabel: { color: '#B9CDBE', fontSize: 12, fontWeight: '700' },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: '#4CC46A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: '#06140D', fontSize: 11, fontWeight: '800' },
+  endWrap: { alignItems: 'center', gap: 8, width: 84 },
+  endBtn: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#E5484D',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 10px 24px rgba(229, 72, 77, 0.45)',
+  },
+
+  sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: {
+    maxHeight: '70%',
+    backgroundColor: '#0F1F17',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 28,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sheetTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  sheetList: { gap: 10, paddingBottom: 8 },
+  userBubble: {
     alignSelf: 'flex-end',
     maxWidth: '86%',
     backgroundColor: Colors.primary,
     borderRadius: 18,
     borderBottomRightRadius: 6,
-    padding: 14,
-    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  transcriptLabel: { color: Colors.mint, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  transcriptText: { color: Colors.textWhite, fontSize: 15, lineHeight: 21 },
-  replyCard: {
+  userBubbleText: { color: '#FFFFFF', fontSize: 15, lineHeight: 21 },
+  aiBubble: {
     alignSelf: 'flex-start',
     maxWidth: '92%',
-    backgroundColor: '#2A2F27',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
     borderBottomLeftRadius: 6,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#3C4338',
-    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 4,
   },
-  replyHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  replyLabel: { color: Colors.notchMintText, fontSize: 12, fontWeight: '800' },
-  replyText: { color: Colors.textWhite, fontSize: 16, lineHeight: 23 },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(168, 240, 160, 0.1)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    marginTop: 2,
-  },
-  actionText: { flex: 1, color: Colors.notchMintText, fontSize: 13, fontWeight: '700' },
-  orbSection: { alignItems: 'center', gap: 16, paddingVertical: 16 },
-  errorText: { color: '#FF8A80', fontSize: 13, textAlign: 'center', fontWeight: '600' },
-  orbRing: {
-    width: 146,
-    height: 146,
-    borderRadius: 73,
-    backgroundColor: 'rgba(168, 240, 160, 0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  levelRing: {
-    position: 'absolute',
-    width: 146,
-    height: 146,
-    borderRadius: 73,
-    borderWidth: 3,
-    borderColor: '#FF8A65',
-  },
-  orbCircle: {
-    width: 118,
-    height: 118,
-    borderRadius: 59,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.45)',
-    boxShadow: '0px 8px 22px rgba(0, 134, 206, 0.4)',
-  },
-  statusText: { color: '#E5EAE2', fontSize: 16, fontWeight: '700', textAlign: 'center', paddingHorizontal: 12 },
-  footer: { paddingBottom: 16, paddingTop: 4, alignItems: 'center' },
-  endBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#C62828',
-    borderRadius: 28,
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-  },
-  endBtnText: { color: Colors.textWhite, fontSize: 15, fontWeight: '700' },
-  pressed: { opacity: 0.85 },
+  aiBubbleHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  aiBubbleLabel: { color: '#A8F0A0', fontSize: 12, fontWeight: '800' },
+  aiBubbleText: { color: '#F4FAF5', fontSize: 15, lineHeight: 22 },
+
+  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
 });

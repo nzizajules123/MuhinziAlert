@@ -515,12 +515,15 @@ export default function AdvisorScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <LiveVoiceChatModal
-        visible={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
-        onExchange={handleVoiceExchange}
-        history={messages}
-      />
+      {/* Mounted only while open, so the microphone is never touched until the farmer starts a call */}
+      {voiceOpen && (
+        <LiveVoiceChatModal
+          visible={voiceOpen}
+          onClose={() => setVoiceOpen(false)}
+          onExchange={handleVoiceExchange}
+          history={messages}
+        />
+      )}
     </SafeAreaView>
   );
 }

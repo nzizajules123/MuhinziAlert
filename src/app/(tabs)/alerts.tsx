@@ -213,7 +213,7 @@ export default function AlertsScreen() {
             />
           </View>
 
-          {syncMessage && <Pill label={syncMessage} tone="good" style={styles.syncBadge} />}
+          {!!syncMessage && <Pill label={syncMessage} tone="good" style={styles.syncBadge} />}
         </Card>
       </ScrollView>
 

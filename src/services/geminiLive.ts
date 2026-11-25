@@ -30,6 +30,17 @@ export interface LiveCallbacks {
   onExchange: (user: string, model: string) => void;
   /** Runs a tool the model asked for; returns the result object */
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /** Loudness 0..1 of the farmer's mic (source 'mic') or the assistant's voice ('ai'), ~10x per second */
+  onLevel?: (level: number, source: 'mic' | 'ai') => void;
+}
+
+/** Root-mean-square loudness of a float buffer, mapped to 0..1 for the UI. */
+function loudness(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 4) sum += samples[i] * samples[i];
+  const rms = Math.sqrt(sum / Math.ceil(samples.length / 4));
+  return Math.min(1, rms * 6);
 }
 
 const MIC_RATE = 16000;
@@ -140,6 +151,7 @@ export class LiveVoiceSession {
   private ctx: AudioContext | null = null;
   private queue: AudioBufferQueueSourceNode | null = null;
   private pendingBuffers = 0;
+  private muted = false;
   private dropModelAudio = false;
   private state: LiveState = 'off';
   private prompt = '';
@@ -210,9 +222,26 @@ export class LiveVoiceSession {
     if (this.state === 'speaking') this.set('listening');
   }
 
-  /** Send a typed message into the live conversation. */
-  say(text: string) {
+  /**
+   * Send a typed message into the live conversation. `fromFarmer` makes it count as the
+   * farmer's turn (shown as their caption and saved in the exchange); internal prompts don't.
+   */
+  say(text: string, fromFarmer = false) {
+    if (fromFarmer) {
+      this.queue?.clearBuffers();
+      this.pendingBuffers = 0;
+      this.modelLine = '';
+      this.userLine = text;
+      this.dropModelAudio = false;
+      this.lastActivity = Date.now();
+      this.cb.onUserText(text);
+    }
     this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } });
+  }
+
+  /** Mute the microphone (Gemini then hears silence). */
+  setMuted(muted: boolean) {
+    this.muted = muted;
   }
 
   stop() {
@@ -244,7 +273,9 @@ export class LiveVoiceSession {
       ({ buffer }) => {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
         const talking = this.pendingBuffers > 0 || Date.now() < this.mutedUntil;
-        const pcm = talking ? silence : floatToPcm16(buffer.getChannelData(0), buffer.sampleRate || MIC_RATE);
+        const samples = buffer.getChannelData(0);
+        if (!talking) this.cb.onLevel?.(this.muted ? 0 : loudness(samples), 'mic');
+        const pcm = talking || this.muted ? silence : floatToPcm16(samples, buffer.sampleRate || MIC_RATE);
         this.send({ realtimeInput: { audio: { data: bytesToBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } });
       }
     );
@@ -265,6 +296,7 @@ export class LiveVoiceSession {
     if (!this.ctx || !this.queue || this.dropModelAudio) return;
     const samples = pcm16ToFloat(bytes);
     if (samples.length === 0) return;
+    this.cb.onLevel?.(loudness(samples), 'ai');
     const buffer = this.ctx.createBuffer(1, samples.length, SPEAKER_RATE);
     buffer.copyToChannel(samples, 0);
     this.queue.enqueueBuffer(buffer);

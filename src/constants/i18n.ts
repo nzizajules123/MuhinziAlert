@@ -223,6 +223,17 @@ export interface TranslationDict {
   aiMemoryCleared: string;
   serverLabel: string;
   voiceUnavailable: string;
+  voiceListeningTitle: string;
+  voiceSpeakingTitle: string;
+  voiceThinkingTitle: string;
+  voiceReady: string;
+  voiceMuted: string;
+  voiceMute: string;
+  voiceUnmute: string;
+  voiceTranscript: string;
+  voiceTryAsking: string;
+  voiceRainTomorrow: string;
+  voiceEnd: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -451,6 +462,17 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     aiMemoryCleared: "Memory cleared",
     serverLabel: "MuhinziAlert server",
     voiceUnavailable: "Voice is unavailable right now, so here is the answer as text.",
+    voiceListeningTitle: "Listening…",
+    voiceSpeakingTitle: "Muhinzi is speaking",
+    voiceThinkingTitle: "Thinking…",
+    voiceReady: "Ready when you are",
+    voiceMuted: "Microphone is off",
+    voiceMute: "Mute",
+    voiceUnmute: "Unmute",
+    voiceTranscript: "Transcript",
+    voiceTryAsking: "Try asking",
+    voiceRainTomorrow: "Will it rain tomorrow?",
+    voiceEnd: "End",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -687,6 +709,17 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     aiMemoryCleared: "Byasibwe",
     serverLabel: "Seriveri ya MuhinziAlert",
     voiceUnavailable: "Ijwi ntiriboneka ubu, dore igisubizo mu nyandiko.",
+    voiceListeningTitle: "Ndakumva…",
+    voiceSpeakingTitle: "Muhinzi aravuga",
+    voiceThinkingTitle: "Ndatekereza…",
+    voiceReady: "Niteguye kukumva",
+    voiceMuted: "Mikoro irafunze",
+    voiceMute: "Funga",
+    voiceUnmute: "Fungura",
+    voiceTranscript: "Ibyavuzwe",
+    voiceTryAsking: "Gerageza kubaza",
+    voiceRainTomorrow: "Ejo hazagwa imvura?",
+    voiceEnd: "Soza",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -923,6 +956,17 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     aiMemoryCleared: "Mémoire effacée",
     serverLabel: "Serveur MuhinziAlert",
     voiceUnavailable: "La voix est indisponible, voici la réponse en texte.",
+    voiceListeningTitle: "Je vous écoute…",
+    voiceSpeakingTitle: "Muhinzi parle",
+    voiceThinkingTitle: "Je réfléchis…",
+    voiceReady: "Prêt quand vous l'êtes",
+    voiceMuted: "Micro coupé",
+    voiceMute: "Couper",
+    voiceUnmute: "Activer",
+    voiceTranscript: "Transcription",
+    voiceTryAsking: "Essayez de demander",
+    voiceRainTomorrow: "Va-t-il pleuvoir demain ?",
+    voiceEnd: "Fin",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',

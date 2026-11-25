@@ -26,7 +26,7 @@ const LIVE_PREFERRED = [
 
 const geminiKey = () => (process.env.GEMINI_API_KEY || '').trim();
 const elevenKey = () => (process.env.ELEVENLABS_API_KEY || '').trim();
-const voiceId = () => (process.env.ELEVENLABS_VOICE_ID || '7jynqzOvnVP89nA7TB0m').trim();
+const voiceId = () => (process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL').trim();
 
 let liveModel = null;
 async function pickLiveModel() {

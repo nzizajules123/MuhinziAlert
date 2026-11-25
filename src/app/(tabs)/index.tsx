@@ -471,7 +471,7 @@ export default function HomeDashboardScreen() {
               style={styles.phoneInput}
             />
 
-            {ussdStatus && <Text style={styles.syncStatusText}>{ussdStatus}</Text>}
+            {!!ussdStatus && <Text style={styles.syncStatusText}>{ussdStatus}</Text>}
 
             <View style={styles.modalActions}>
               <ScalePressable style={styles.dialBtn} onPress={handleDialUssd}>
