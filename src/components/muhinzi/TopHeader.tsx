@@ -3,9 +3,10 @@ import { Bell, ChevronDown, MapPin } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Radius, Shadows, Spacing } from '@/constants/colors';
+import { Radius, Shadows, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 function greetingKey(): 'greetingMorning' | 'greetingAfternoon' | 'greetingEvening' {
   const h = new Date().getHours();
@@ -15,6 +16,8 @@ function greetingKey(): 'greetingMorning' | 'greetingAfternoon' | 'greetingEveni
 }
 
 export function TopHeader({ title }: { title?: string }) {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { profile, unseenAlertCount, showWeatherNotification } = useApp();
   const dict = t(profile.language);
@@ -57,7 +60,8 @@ export function TopHeader({ title }: { title?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -129,4 +133,5 @@ const styles = StyleSheet.create({
     opacity: 0.8,
     transform: [{ scale: 0.97 }],
   },
-});
+})
+);

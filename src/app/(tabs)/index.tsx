@@ -45,11 +45,12 @@ import {
   SectionHeader,
   StatTile,
 } from '@/components/ui/primitives';
-import { Colors, Gradients, Radius, Shadows, Spacing, Type } from '@/constants/colors';
+import { Gradients, Palette, Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
 import { DailyForecast } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 function ConditionIcon({
   condition,
@@ -74,7 +75,7 @@ function ConditionIcon({
   }
 }
 
-function forecastIconColor(condition: DailyForecast['condition']): string {
+function forecastIconColor(condition: DailyForecast['condition'], Colors: Palette): string {
   switch (condition) {
     case 'storm':
       return Colors.danger;
@@ -89,6 +90,8 @@ function forecastIconColor(condition: DailyForecast['condition']): string {
 }
 
 export default function HomeDashboardScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const {
     profile,
@@ -283,7 +286,7 @@ export default function HomeDashboardScreen() {
             </View>
             <ProgressBar
               value={telemetry.plantingScore}
-              color={Colors.mint}
+              color={Colors.onBrand}
               track="rgba(255,255,255,0.18)"
             />
           </View>
@@ -390,7 +393,7 @@ export default function HomeDashboardScreen() {
                   <ConditionIcon
                     condition={day.condition}
                     size={24}
-                    color={isToday ? Colors.textWhite : forecastIconColor(day.condition)}
+                    color={isToday ? Colors.textWhite : forecastIconColor(day.condition, Colors)}
                   />
                   <View style={styles.rainBarTrack}>
                     <View
@@ -416,7 +419,7 @@ export default function HomeDashboardScreen() {
         {/* Offline USSD banner */}
         <ScalePressable style={styles.ussdBanner} onPress={openUssd}>
           <IconBadge bg="rgba(255,255,255,0.12)" size={44}>
-            <Phone size={20} color={Colors.mint} strokeWidth={2.2} />
+            <Phone size={20} color={Colors.onBrand} strokeWidth={2.2} />
           </IconBadge>
           <View style={styles.ussdTextWrap}>
             <Text style={styles.ussdTitle}>{dict.offlineTitle}</Text>
@@ -486,7 +489,8 @@ export default function HomeDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -624,7 +628,7 @@ const styles = StyleSheet.create({
   },
   plantingKicker: {
     ...Type.overline,
-    color: Colors.mint,
+    color: Colors.onBrand,
     marginBottom: 6,
   },
   plantingTitle: {
@@ -644,7 +648,7 @@ const styles = StyleSheet.create({
     height: 78,
     borderRadius: 39,
     borderWidth: 5,
-    borderColor: Colors.mint,
+    borderColor: Colors.onBrand,
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -673,7 +677,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   plantingVerdict: {
-    color: Colors.mint,
+    color: Colors.onBrand,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -935,4 +939,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 14,
   },
-});
+})
+);

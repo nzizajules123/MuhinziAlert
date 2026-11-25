@@ -27,13 +27,14 @@ import {
   Pill,
   ScalePressable,
   SectionHeader,
-  TONE_COLORS,
+  useToneColors,
   Tone,
 } from '@/components/ui/primitives';
-import { Colors, Radius, Shadows, Spacing, Type } from '@/constants/colors';
+import { Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { AlertSeverity } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const SEVERITY_TONE: Record<AlertSeverity, Tone> = {
   danger: 'danger',
@@ -42,7 +43,7 @@ const SEVERITY_TONE: Record<AlertSeverity, Tone> = {
 };
 
 function SeverityIcon({ severity, size = 20 }: { severity: AlertSeverity; size?: number }) {
-  const color = TONE_COLORS[SEVERITY_TONE[severity]].fg;
+  const color = useToneColors()[SEVERITY_TONE[severity]].fg;
   switch (severity) {
     case 'danger':
       return <CloudLightning size={size} color={color} strokeWidth={2.2} />;
@@ -54,6 +55,8 @@ function SeverityIcon({ severity, size = 20 }: { severity: AlertSeverity; size?:
 }
 
 export default function AlertsScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const {
     profile,
     weather,
@@ -64,6 +67,7 @@ export default function AlertsScreen() {
     markAlertsSeen,
   } = useApp();
   const dict = t(profile.language);
+  const TONE = useToneColors();
 
   // Opening this tab marks alerts as read, which lowers the app-icon badge.
   useFocusEffect(
@@ -117,7 +121,7 @@ export default function AlertsScreen() {
         {/* Severity summary */}
         <View style={styles.summaryRow}>
           {counts.map(({ severity, count }) => {
-            const tone = TONE_COLORS[SEVERITY_TONE[severity]];
+            const tone = TONE[SEVERITY_TONE[severity]];
             return (
               <View key={severity} style={[styles.summaryCard, { backgroundColor: tone.bg }]}>
                 <SeverityIcon severity={severity} size={18} />
@@ -151,7 +155,7 @@ export default function AlertsScreen() {
             const tone = SEVERITY_TONE[item.severity];
             return (
               <Card key={item.id} padded={false} style={styles.alertCard}>
-                <View style={[styles.accentBar, { backgroundColor: TONE_COLORS[tone].fg }]} />
+                <View style={[styles.accentBar, { backgroundColor: TONE[tone].fg }]} />
                 <View style={styles.alertContent}>
                   <View style={styles.alertHead}>
                     <IconBadge tone={tone} size={42}>
@@ -218,7 +222,8 @@ export default function AlertsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -367,4 +372,5 @@ const styles = StyleSheet.create({
   syncBadge: {
     marginTop: -2,
   },
-});
+})
+);

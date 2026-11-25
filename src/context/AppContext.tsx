@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Speech from 'expo-speech';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { subscribeToSms } from '@/services/backend';
 import { setBackgroundSyncEnabled } from '@/services/backgroundSync';
 import { countDueTasks, newTaskId, sortTasks } from '@/services/farmTasks';
 import {
@@ -35,6 +35,7 @@ import {
   saveTasks,
   STORAGE_KEYS,
 } from '@/services/storage';
+import { speakAloud, stopAloud } from '@/services/voicePlayer';
 import { fetchWeatherForDistrict, getFallbackWeather } from '@/services/weather';
 import {
   AlertItem,
@@ -234,7 +235,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...patch,
         updatedAt: new Date().toISOString(),
       };
-      return persistProfile(next);
+      const res = await persistProfile(next);
+      // SMS just turned on (or number changed while on): the backend sends a welcome SMS.
+      const smsTurnedOn = patch.smsEnabled === true && !profile.smsEnabled;
+      const numberChanged = patch.phoneNumber !== undefined && patch.phoneNumber !== profile.phoneNumber;
+      if (res.synced && next.smsEnabled && next.phoneNumber && (smsTurnedOn || numberChanged)) {
+        subscribeToSms(next.phoneNumber).catch(() => undefined);
+      }
+      return res;
     },
     [profile, persistProfile]
   );
@@ -467,26 +475,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const stopSpeaking = useCallback(() => {
-    Speech.stop();
+    stopAloud();
     setIsSpeaking(false);
   }, []);
 
+  // Reads text with the server voice (ElevenLabs or Gemini "Kore"), never the phone's voice.
   const speakText = useCallback(
     (text: string) => {
       if (isSpeaking) {
-        Speech.stop();
+        stopAloud();
         setIsSpeaking(false);
         return;
       }
-      const speechLang =
-        profile.language === 'fr' ? 'fr-FR' : profile.language === 'rw' ? 'rw-RW' : 'en-US';
       setIsSpeaking(true);
-      Speech.speak(text, {
-        language: speechLang,
-        rate: 0.94,
-        onDone: () => setIsSpeaking(false),
-        onStopped: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
+      speakAloud(text, profile.language, () => setIsSpeaking(false)).then((ok) => {
+        if (!ok) setIsSpeaking(false);
       });
     },
     [isSpeaking, profile.language]

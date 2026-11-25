@@ -21,7 +21,9 @@
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.POST_NOTIFICATIONS"
-      ]
+      ],
+      "package": "com.muhinzialert",
+      "versionCode": 1
     },
     "web": {
       "output": "single",
@@ -43,6 +45,23 @@
         "expo-notifications",
         {
           "color": "#1F5E24"
+        }
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": true,
+          "iosMicrophonePermission": "MuhinziAlert uses the microphone so you can talk with your farm assistant.",
+          "androidPermissions": [
+            "android.permission.RECORD_AUDIO",
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+          ],
+          "androidForegroundService": true,
+          "androidFSTypes": [
+            "microphone"
+          ]
         }
       ]
     ],

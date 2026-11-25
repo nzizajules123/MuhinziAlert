@@ -197,6 +197,32 @@ export interface TranslationDict {
   connected: string;
   offlineMode: string;
   smsShort: string;
+  voiceHandsFree: string;
+  voiceHandsFreeOn: string;
+  voiceAutoStopHint: string;
+  voiceNotHeard: string;
+  voiceTranscribing: string;
+  voiceAnswering: string;
+  voiceElevenLabs: string;
+  voiceDevice: string;
+  voiceYou: string;
+  voiceConnecting: string;
+  voiceJustTalk: string;
+  voiceTapInterrupt: string;
+  voiceLive: string;
+  voiceLiveFailed: string;
+  voiceEnded: string;
+  voiceRestart: string;
+  appearance: string;
+  themeSystem: string;
+  themeLight: string;
+  themeDark: string;
+  themeDesc: string;
+  aiMemoryClear: string;
+  aiMemoryDesc: string;
+  aiMemoryCleared: string;
+  serverLabel: string;
+  voiceUnavailable: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -399,6 +425,32 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     connected: "Connected",
     offlineMode: "Offline mode",
     smsShort: "SMS alerts",
+    voiceHandsFree: "Hands-free",
+    voiceHandsFreeOn: "Listens again after each answer",
+    voiceAutoStopHint: "Speak, then pause — I will answer.",
+    voiceNotHeard: "I didn't catch that. Please try again.",
+    voiceTranscribing: "Understanding what you said…",
+    voiceAnswering: "Preparing your answer…",
+    voiceElevenLabs: "ElevenLabs voice",
+    voiceDevice: "Phone voice",
+    voiceYou: "You",
+    voiceConnecting: "Connecting…",
+    voiceJustTalk: "Listening — just talk",
+    voiceTapInterrupt: "Speaking — tap to interrupt",
+    voiceLive: "Gemini Live",
+    voiceLiveFailed: "Live voice couldn't connect, so I switched to standard voice.",
+    voiceEnded: "Call ended. Tap the mic to talk again.",
+    voiceRestart: "Talk again",
+    appearance: "Appearance",
+    themeSystem: "System",
+    themeLight: "Light",
+    themeDark: "Dark",
+    themeDesc: "Dark mode is easier on the eyes at night",
+    aiMemoryClear: "Clear what Muhinzi remembers",
+    aiMemoryDesc: "Notes about your farm, problems and plans",
+    aiMemoryCleared: "Memory cleared",
+    serverLabel: "MuhinziAlert server",
+    voiceUnavailable: "Voice is unavailable right now, so here is the answer as text.",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -609,6 +661,32 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     connected: "Bihujwe",
     offlineMode: "Nta murandasi",
     smsShort: "Ubutumwa bwa SMS",
+    voiceHandsFree: "Nta gukanda",
+    voiceHandsFreeOn: "Yongera kumva nyuma ya buri gisubizo",
+    voiceAutoStopHint: "Vuga, hanyuma uceceke gato — ndagusubiza.",
+    voiceNotHeard: "Sinumvise neza. Ongera ugerageze.",
+    voiceTranscribing: "Ndumva ibyo wavuze…",
+    voiceAnswering: "Ndategura igisubizo…",
+    voiceElevenLabs: "Ijwi rya ElevenLabs",
+    voiceDevice: "Ijwi rya telefoni",
+    voiceYou: "Wowe",
+    voiceConnecting: "Turimo guhuza…",
+    voiceJustTalk: "Ndakumva — vuga gusa",
+    voiceTapInterrupt: "Ndavuga — kanda umpagarike",
+    voiceLive: "Gemini Live",
+    voiceLiveFailed: "Ijwi rya Live ntiryakunze, nakoresheje ijwi risanzwe.",
+    voiceEnded: "Ikiganiro cyarangiye. Kanda mikoro wongere uvuge.",
+    voiceRestart: "Ongera uvuge",
+    appearance: "Imigaragarire",
+    themeSystem: "Nk'iya telefoni",
+    themeLight: "Umucyo",
+    themeDark: "Umwijima",
+    themeDesc: "Umwijima uruhura amaso nijoro",
+    aiMemoryClear: "Siba ibyo Muhinzi yibuka",
+    aiMemoryDesc: "Ibyo yanditse ku murima wawe n'imigambi",
+    aiMemoryCleared: "Byasibwe",
+    serverLabel: "Seriveri ya MuhinziAlert",
+    voiceUnavailable: "Ijwi ntiriboneka ubu, dore igisubizo mu nyandiko.",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -819,6 +897,32 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     connected: "Connecté",
     offlineMode: "Mode hors ligne",
     smsShort: "Alertes SMS",
+    voiceHandsFree: "Mains libres",
+    voiceHandsFreeOn: "Réécoute après chaque réponse",
+    voiceAutoStopHint: "Parlez, puis faites une pause — je réponds.",
+    voiceNotHeard: "Je n'ai pas bien entendu. Réessayez.",
+    voiceTranscribing: "Je comprends ce que vous avez dit…",
+    voiceAnswering: "Je prépare la réponse…",
+    voiceElevenLabs: "Voix ElevenLabs",
+    voiceDevice: "Voix du téléphone",
+    voiceYou: "Vous",
+    voiceConnecting: "Connexion…",
+    voiceJustTalk: "Je vous écoute — parlez",
+    voiceTapInterrupt: "Je parle — touchez pour interrompre",
+    voiceLive: "Gemini Live",
+    voiceLiveFailed: "La voix Live n'a pas pu se connecter, voix standard activée.",
+    voiceEnded: "Appel terminé. Touchez le micro pour reparler.",
+    voiceRestart: "Reparler",
+    appearance: "Apparence",
+    themeSystem: "Système",
+    themeLight: "Clair",
+    themeDark: "Sombre",
+    themeDesc: "Le mode sombre repose les yeux la nuit",
+    aiMemoryClear: "Effacer la mémoire de Muhinzi",
+    aiMemoryDesc: "Notes sur votre ferme et vos projets",
+    aiMemoryCleared: "Mémoire effacée",
+    serverLabel: "Serveur MuhinziAlert",
+    voiceUnavailable: "La voix est indisponible, voici la réponse en texte.",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',

@@ -9,8 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
-import { Colors } from '@/constants/colors';
 
 export interface SelectOption {
   value: string;
@@ -36,6 +36,8 @@ export function SelectModal({
   onSelect,
   onClose,
 }: SelectModalProps) {
+  const Colors = useColors();
+  const styles = useStyles();
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -96,7 +98,8 @@ export function SelectModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',
@@ -162,4 +165,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.primary,
   },
-});
+})
+);

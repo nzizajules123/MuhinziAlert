@@ -1,4 +1,5 @@
 import { getCropDisplayName } from '@/constants/i18n';
+import { backendFetch, isBackendConfigured } from '@/services/backend';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
 import { ChatMessage, FarmProfile, WeatherData } from '@/types/app';
 
@@ -10,8 +11,24 @@ export const GEMINI_MODELS = [
   'gemini-3.8-flash',
 ];
 
+/** Gemini runs on the backend (the key never ships in the app). */
 export function isGeminiConfigured(): boolean {
-  return Boolean(process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim());
+  return isBackendConfigured();
+}
+
+/** Calls Gemini generateContent through the backend proxy. Returns the JSON or null. */
+export async function requestGemini(model: string, payload: unknown, timeoutMs = 20000): Promise<any | null> {
+  try {
+    const res = await backendFetch('/ai/generate', {
+      method: 'POST',
+      body: JSON.stringify({ model, body: payload }),
+      timeoutMs,
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
 
 function formatForecastForAi(weather: WeatherData): string {
@@ -59,8 +76,7 @@ async function callGeminiContents(
   contents: GeminiContentTurn[],
   maxOutputTokens = 420
 ): Promise<{ text: string; model: string } | null> {
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  if (!isGeminiConfigured()) {
     return null;
   }
 
@@ -76,24 +92,17 @@ async function callGeminiContents(
   };
 
   for (const model of GEMINI_MODELS) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-
-      if (!res.ok) {
+      const data = await requestGemini(model, payload, 16000);
+      if (!data) {
         continue;
       }
-
-      const data = await res.json();
-      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      // Join every text part (Gemini may split a reply; skip thinking parts)
+      const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
+      const reply = parts
+        .map((p) => (typeof p.text === 'string' && !p.thought ? p.text : ''))
+        .join('')
+        .trim();
       if (reply) {
         return { text: reply, model };
       }
@@ -452,4 +461,33 @@ export async function askGeminiWithVoice(
     reply: getSmartFallbackReply('planting advice today', profile, weather),
     poweredByGemini: false,
   };
+}
+
+/** Transcription only (the farm agent answers afterwards). Handles Kinyarwanda. */
+export async function transcribeAudioWithGemini(
+  audioBase64: string,
+  mimeType: string,
+  language: FarmProfile['language']
+): Promise<string | null> {
+  if (!audioBase64) return null;
+  const languageName =
+    language === 'rw' ? 'Kinyarwanda' : language === 'fr' ? 'French' : 'English';
+  const result = await callGeminiContents(
+    'You transcribe short voice questions from Rwandan farmers. ' +
+      `They usually speak ${languageName}, but may mix Kinyarwanda, English and French. ` +
+      'Return ONLY the exact words spoken, in the language spoken, with no translation, quotes or commentary. ' +
+      'If the audio is silent or unintelligible, return an empty string.',
+    [
+      {
+        role: 'user',
+        parts: [
+          { inline_data: { mime_type: mimeType, data: audioBase64 } },
+          { text: 'Transcribe this recording.' },
+        ],
+      },
+    ],
+    300
+  );
+  const text = result?.text?.replace(/^["'“]|["'”]$/g, '').trim();
+  return text ? text : null;
 }

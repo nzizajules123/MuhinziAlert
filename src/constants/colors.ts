@@ -1,4 +1,4 @@
-export const Colors = {
+export const LightColors = {
   // Surfaces
   background: '#F4F6F1',
   card: '#FFFFFF',
@@ -53,7 +53,91 @@ export const Colors = {
   border: '#DDE3DA',
   borderStrong: '#BFC7BC',
   divider: '#E8ECE5',
+  // Tinted surfaces (theme-aware replacements for one-off colors)
+  surfaceSelected: '#FCFFFB',
+  todayTint: '#F6FBFF',
+  aiBorder: '#BFE3F5',
+  aiTagBg: '#E0F2F1',
+  actionChipBorder: '#CFEFC8',
+  rainMark: '#9FD3F2',
+  tabBar: '#FFFFFF',
+  // On the always-green brand gradient (same in both themes)
+  onBrand: '#C4F9B8',
+  onBrandText: '#123F17',
 };
+
+export type Palette = { [K in keyof typeof LightColors]: string };
+
+export const DarkColors: Palette = {
+  // Surfaces
+  background: '#0E130F',
+  card: '#171E18',
+  cardSubtle: '#1D251E',
+  pillBg: '#222B23',
+  overlay: 'rgba(0, 0, 0, 0.66)',
+
+  // Brand Greens (lighter so they read on dark surfaces)
+  primary: '#3E9B47',
+  primaryDark: '#BDF2B1',
+  primaryLight: '#5CBF64',
+  mint: '#2B5E30',
+  mintSoft: '#1A3220',
+  mintBorder: '#4C8F52',
+  leaf: '#66BB6A',
+
+  // Weather Blues
+  weatherBlue: '#2A9BE0',
+  weatherBlueDark: '#1F7FC0',
+  weatherBlueBadge: '#1C6FA6',
+  weatherBlueLight: '#13283A',
+
+  // AI Gradient
+  aiGreen: '#1E7A44',
+  aiTeal: '#14808F',
+  aiBlue: '#1E90D6',
+
+  // Dark Notch Widget
+  notchBg: '#1D201B',
+  notchButtonDark: '#3A3E37',
+  notchMintText: '#A8F0A0',
+
+  // Alerts
+  danger: '#EF5350',
+  dangerSoft: '#3A1C1C',
+  info: '#4FC3F7',
+  infoSoft: '#122A38',
+  warning: '#FFA726',
+  warningSoft: '#3A2914',
+  success: '#66BB6A',
+  successSoft: '#1A3220',
+  sun: '#FFC24D',
+
+  // Text
+  textPrimary: '#E8EEE6',
+  textSecondary: '#AEB9AB',
+  textMuted: '#7D887A',
+  textWhite: '#FFFFFF',
+  textOnDarkMuted: 'rgba(255,255,255,0.78)',
+
+  // Borders
+  border: '#2C372D',
+  borderStrong: '#3F4C40',
+  divider: '#243025',
+
+  // Tinted surfaces
+  surfaceSelected: '#1B2A1C',
+  todayTint: '#132433',
+  aiBorder: '#1F4A63',
+  aiTagBg: '#153533',
+  actionChipBorder: '#2E4D31',
+  rainMark: '#2C6A8F',
+  tabBar: '#1A221B',
+  onBrand: '#C4F9B8',
+  onBrandText: '#123F17',
+};
+
+/** Static light palette, for always-dark surfaces (notch widget, live voice) and legacy code. */
+export const Colors = LightColors;
 
 /** Gradient stops used by hero surfaces. */
 export const Gradients = {

@@ -4,11 +4,13 @@
  * Without a Gemini key or network it falls back to an offline assistant that still
  * understands "plan my week" and "remind me to …".
  */
+import { buildCompanionPrompt } from '@/services/companion';
 import {
   buildRichSystemContext,
   GEMINI_MODELS,
   getSmartFallbackReply,
   isGeminiConfigured,
+  requestGemini,
 } from '@/services/gemini';
 import {
   addDaysISO,
@@ -18,10 +20,10 @@ import {
   isTaskCategory,
   isValidISODate,
   isValidTime,
-  parseISODate,
   TASK_CATEGORIES,
   todayISO,
 } from '@/services/farmTasks';
+import { addNote, loadNotes, removeNote } from '@/services/storage';
 import {
   AgentAction,
   AlertItem,
@@ -58,9 +60,7 @@ type Turn = { role: string; parts: Part[] };
 const L = (lang: LanguageCode, en: string, rw: string, fr: string) =>
   lang === 'rw' ? rw : lang === 'fr' ? fr : en;
 
-const AGENT_TOOLS = [
-  {
-    functionDeclarations: [
+export const FARM_TOOL_DECLARATIONS = [
       {
         name: 'add_farm_task',
         description:
@@ -110,79 +110,48 @@ const AGENT_TOOLS = [
         },
       },
       {
+        name: 'remember_note',
+        description:
+          "Save something important the farmer mentioned (a problem, plan, goal, purchase or decision) so you can follow up later.",
+        parameters: {
+          type: 'OBJECT',
+          properties: { text: { type: 'STRING', description: 'Short note, e.g. "Beans in lower field have yellow leaves"' } },
+          required: ['text'],
+        },
+      },
+      {
+        name: 'forget_note',
+        description: 'Remove a saved note when it is solved or no longer relevant (use its id or a few words of it).',
+        parameters: {
+          type: 'OBJECT',
+          properties: { note: { type: 'STRING', description: 'The note id, or words from the note' } },
+          required: ['note'],
+        },
+      },
+      {
         name: 'plan_week',
         description:
           'Create a weather-aware 7-day work plan (planting, fertilizer, weeding, drainage, field checks) and add it to the calendar.',
-        parameters: { type: 'OBJECT', properties: {} },
+        parameters: {
+          type: 'OBJECT',
+          properties: { focus: { type: 'STRING', description: 'Optional crop or goal to focus on' } },
+        },
       },
-    ],
-  },
 ];
 
-function buildAgentSystemPrompt(
-  profile: FarmProfile,
-  weather: WeatherData,
-  tasks: FarmTask[],
-  alerts: AlertItem[],
-  detail: 'short' | 'detailed'
-): string {
-  const today = todayISO();
-  const weekday = parseISODate(today).toLocaleDateString('en-US', { weekday: 'long' });
-  const upcomingDays = Array.from({ length: 8 }, (_, i) => {
-    const iso = addDaysISO(today, i);
-    return `${parseISODate(iso).toLocaleDateString('en-US', { weekday: 'short' })}=${iso}`;
-  }).join(', ');
-  const openTasks = tasks
-    .filter((t) => !t.done && t.date >= addDaysISO(today, -7))
-    .slice(0, 25)
-    .map((t) => `[${t.id}] ${t.date}${t.time ? ' ' + t.time : ''} ${t.category}: ${t.title}`)
-    .join('; ');
-  const alertText = alerts
-    .slice(0, 5)
-    .map((a) => `${a.severity.toUpperCase()}: ${a.title}`)
-    .join('; ');
-
-  return [
-    buildRichSystemContext(profile, weather),
-    `TODAY is ${weekday} ${today}. Upcoming dates: ${upcomingDays}.`,
-    `FARM CALENDAR (open tasks): ${openTasks || 'none'}.`,
-    `ACTIVE ALERTS: ${alertText || 'none'}.`,
-    'You can also ACT for the farmer using the tools that manage the farm calendar.',
-    'When the farmer asks to remember, remind, schedule or add work, call add_farm_task with a concrete date.',
-    'When asked to plan the week or what to do next, call plan_week or add specific tasks.',
-    'Use task ids from the calendar list for complete, reschedule and delete. Never invent ids.',
-    'Pick dates that suit the forecast: no fertilizer or spraying on heavy-rain days, plant when soil is moist, weed on dry days.',
-    'If heavy rain threatens an open task, proactively suggest rescheduling it.',
-    'After using tools, confirm in one or two sentences what changed.',
-    detail === 'detailed'
-      ? 'Give thorough answers with short bullets when useful (up to about 180 words).'
-      : 'Keep answers short: 2 to 4 sentences or up to 4 bullets.',
-    'Plain text only, no markdown headings or tables.',
-  ].join(' ');
-}
+const AGENT_TOOLS = [{ functionDeclarations: FARM_TOOL_DECLARATIONS }];
 
 async function callGeminiRaw(
   payload: Record<string, unknown>,
   preferredModel?: string
 ): Promise<{ content: Turn; model: string } | null> {
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!isGeminiConfigured()) return null;
   const models = preferredModel ? [preferredModel] : GEMINI_MODELS;
 
   for (const model of models) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-      const data = await res.json();
+      const data = await requestGemini(model, payload, 22000);
+      if (!data) continue;
       const parts = data?.candidates?.[0]?.content?.parts;
       if (Array.isArray(parts) && parts.length > 0) {
         return { content: { role: 'model', parts }, model };
@@ -208,7 +177,7 @@ function describeTask(task: FarmTask, lang: LanguageCode): string {
   return `${task.title} · ${formatDayLabel(task.date, lang)}${task.time ? ` ${task.time}` : ''}`;
 }
 
-interface ToolContext {
+export interface ToolContext {
   tools: FarmAgentTools;
   profile: FarmProfile;
   weather: WeatherData;
@@ -216,7 +185,7 @@ interface ToolContext {
 }
 
 /** Runs one tool call against the calendar and records what happened. */
-async function executeAgentTool(
+export async function executeAgentTool(
   name: string,
   args: Record<string, unknown>,
   ctx: ToolContext
@@ -276,6 +245,16 @@ async function executeAgentTool(
         });
       }
       return { ok: true, added: created.map((t) => ({ id: t.id, date: t.date, title: t.title })) };
+    }
+    case 'remember_note': {
+      const text = String(args.text ?? '').trim();
+      if (!text) return { ok: false, error: 'text is required' };
+      const note = await addNote(text);
+      return { ok: true, note_id: note.id };
+    }
+    case 'forget_note': {
+      const note = await removeNote(String(args.note ?? ''));
+      return note ? { ok: true } : { ok: false, error: 'note not found' };
     }
     default:
       return { ok: false, error: `unknown tool ${name}` };
@@ -398,7 +377,15 @@ export async function runFarmAgent(params: {
     return runOfflineAgent(question, profile, weather, tools);
   }
 
-  const systemInstruction = buildAgentSystemPrompt(profile, weather, tools.getTasks(), alerts, detail);
+  const systemInstruction = buildCompanionPrompt({
+    profile,
+    weather,
+    tasks: tools.getTasks(),
+    alerts,
+    notes: await loadNotes(),
+    mode: 'text',
+    detail,
+  });
   const contents: Turn[] = history
     .filter((m) => m.text)
     .slice(-10)

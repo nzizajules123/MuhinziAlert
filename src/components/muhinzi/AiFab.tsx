@@ -4,10 +4,13 @@ import { Sparkles } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Colors, Shadows } from '@/constants/colors';
+import { Shadows } from '@/constants/colors';
 import { useApp } from '@/context/AppContext';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 export function AiFab() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { toggleNotchVisible } = useApp();
 
@@ -29,7 +32,8 @@ export function AiFab() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   wrapper: {
     position: 'absolute',
     right: 18,
@@ -50,4 +54,5 @@ const styles = StyleSheet.create({
   pressed: {
     transform: [{ scale: 0.94 }],
   },
-});
+})
+);

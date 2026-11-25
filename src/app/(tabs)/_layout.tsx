@@ -3,12 +3,15 @@ import { BellRing, CalendarDays, Home, Leaf, LucideIcon, Settings } from 'lucide
 import React from 'react';
 import { ColorValue, StyleSheet, View } from 'react-native';
 
-import { Colors, Radius, Shadows } from '@/constants/colors';
+import { Radius, Shadows } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 function tabIcon(Icon: LucideIcon) {
   function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+    const Colors = useColors();
+    const styles = useStyles();
     return (
       <View style={[styles.iconWrap, focused && styles.activeBar]}>
         <Icon
@@ -30,6 +33,8 @@ const AlertsIcon = tabIcon(BellRing);
 const SettingsIcon = tabIcon(Settings);
 
 export default function TabsLayout() {
+  const Colors = useColors();
+  const styles = useStyles();
   const { profile, unseenAlertCount, dueTaskCount } = useApp();
   const dict = t(profile.language);
 
@@ -66,7 +71,8 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   tabBar: {
     position: 'absolute',
     left: 12,
@@ -101,4 +107,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-});
+})
+);

@@ -118,6 +118,7 @@ export interface AppSettings {
   backgroundRefresh: boolean;
   aiDetail: 'short' | 'detailed';
   aiAutoSpeak: boolean;
+  theme: 'system' | 'light' | 'dark';
 }
 
 export type AgentActionKind = 'task_added' | 'task_completed' | 'task_deleted' | 'plan_created';

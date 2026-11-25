@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
+  Brain,
   Bell,
   BellRing,
   Bot,
@@ -12,9 +13,12 @@ import {
   Leaf,
   MapPin,
   MessageSquareText,
+  Moon,
   RefreshCw,
   RotateCcw,
   Send,
+  Server,
+  Sun,
   Sunrise,
   Trash2,
   Volume2,
@@ -25,13 +29,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TopHeader } from '@/components/muhinzi/TopHeader';
 import { Card, IconBadge, Pill, ScalePressable, Tone } from '@/components/ui/primitives';
-import { Colors, Radius, Spacing } from '@/constants/colors';
+import { Radius, Spacing } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { isBackgroundSyncAvailable } from '@/services/backgroundSync';
-import { isGeminiConfigured } from '@/services/gemini';
+import { BackendStatus, getBackendStatus } from '@/services/backend';
 import { notificationsSupported, sendTestNotification } from '@/services/notifications';
+import { clearNotes } from '@/services/storage';
 import { LanguageCode } from '@/types/app';
+import { makeStyles, useColors, useIsDark } from '@/context/ThemeContext';
 
 const LANGS: { code: LanguageCode; label: string }[] = [
   { code: 'rw', label: 'Kinyarwanda' },
@@ -57,6 +63,7 @@ function Row({
   onPress?: () => void;
   last?: boolean;
 }) {
+  const styles = useStyles();
   const content = (
     <View style={[styles.row, !last && styles.rowDivider]}>
       <IconBadge tone={tone} size={36}>
@@ -79,6 +86,7 @@ function Row({
 }
 
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const Colors = useColors();
   return (
     <Switch
       value={value}
@@ -98,6 +106,7 @@ function Segmented<T extends string | number>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.segment}>
       {options.map((opt) => {
@@ -120,6 +129,8 @@ function Segmented<T extends string | number>({
 }
 
 export default function SettingsScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const {
     profile,
@@ -137,10 +148,16 @@ export default function SettingsScreen() {
     firebaseReady,
   } = useApp();
   const dict = t(profile.language);
+  const isDark = useIsDark();
 
   const [flash, setFlash] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [bgAvailable, setBgAvailable] = useState<boolean | null>(null);
+  const [server, setServer] = useState<BackendStatus | null>(null);
+
+  useEffect(() => {
+    getBackendStatus(true).then(setServer);
+  }, []);
 
   useEffect(() => {
     isBackgroundSyncAvailable().then(setBgAvailable);
@@ -224,6 +241,30 @@ export default function SettingsScreen() {
             options={LANGS.map((l) => ({ value: l.code, label: l.label }))}
             value={profile.language}
             onChange={(language) => updateProfile({ language })}
+          />
+        </Card>
+
+        {/* Appearance */}
+        <Text style={styles.sectionLabel}>{dict.appearance}</Text>
+        <Card style={styles.themeCard}>
+          <View style={styles.inlineHeader}>
+            <IconBadge tone="neutral" size={36}>
+              {isDark ? (
+                <Moon size={18} color={Colors.textSecondary} strokeWidth={2.2} />
+              ) : (
+                <Sun size={18} color={Colors.sun} strokeWidth={2.2} />
+              )}
+            </IconBadge>
+            <Text style={[styles.rowSub, styles.flex]}>{dict.themeDesc}</Text>
+          </View>
+          <Segmented
+            options={[
+              { value: 'system' as const, label: dict.themeSystem },
+              { value: 'light' as const, label: dict.themeLight },
+              { value: 'dark' as const, label: dict.themeDark },
+            ]}
+            value={settings.theme}
+            onChange={(theme) => updateSettings({ theme })}
           />
         </Card>
 
@@ -344,6 +385,16 @@ export default function SettingsScreen() {
               setFlash(dict.chatCleared);
             }}
             right={<ChevronRight size={18} color={Colors.textMuted} />}
+          />
+          <Row
+            icon={<Brain size={18} color={Colors.textSecondary} strokeWidth={2.2} />}
+            title={dict.aiMemoryClear}
+            subtitle={dict.aiMemoryDesc}
+            onPress={async () => {
+              await clearNotes();
+              setFlash(dict.aiMemoryCleared);
+            }}
+            right={<ChevronRight size={18} color={Colors.textMuted} />}
             last
           />
         </Card>
@@ -407,7 +458,24 @@ export default function SettingsScreen() {
             icon={<Bot size={18} color={Colors.aiTeal} strokeWidth={2.2} />}
             tone="info"
             title={dict.aiEngine}
-            right={<Pill label={isGeminiConfigured() ? 'Gemini' : dict.offlineMode} tone={isGeminiConfigured() ? 'good' : 'warn'} />}
+            right={
+              <Pill
+                label={server?.gemini ? 'Gemini' : server ? dict.offlineMode : '…'}
+                tone={server?.gemini ? 'good' : 'warn'}
+              />
+            }
+          />
+          <Row
+            icon={<Server size={18} color={Colors.info} strokeWidth={2.2} />}
+            tone="info"
+            title={dict.serverLabel}
+            subtitle={server?.voice ? `🔊 ${server.voiceName}` : undefined}
+            right={
+              <Pill
+                label={server?.online ? dict.connected : server ? dict.offlineMode : '…'}
+                tone={server?.online ? 'good' : 'warn'}
+              />
+            }
           />
           <Row
             icon={<CloudCog size={18} color={Colors.info} strokeWidth={2.2} />}
@@ -422,7 +490,8 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
   scrollContent: {
@@ -476,6 +545,8 @@ const styles = StyleSheet.create({
   editBtnText: { fontSize: 14, fontWeight: '800', color: Colors.primary },
 
   langCard: { padding: 6 },
+    themeCard: { gap: Spacing.md },
+    inlineHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   listCard: { paddingHorizontal: Spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: 13 },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
@@ -542,4 +613,5 @@ const styles = StyleSheet.create({
   },
   dangerBtnText: { fontSize: 14, fontWeight: '800', color: Colors.textWhite },
   pressed: { opacity: 0.7 },
-});
+})
+);

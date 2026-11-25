@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundRefresh: true,
   aiDetail: 'short',
   aiAutoSpeak: false,
+  theme: 'system',
 };
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -63,3 +64,37 @@ export const loadChat = () => readJson<ChatMessage[]>(STORAGE_KEYS.chat, []);
 export const saveChat = (messages: ChatMessage[]) =>
   writeJson(STORAGE_KEYS.chat, messages.slice(-40));
 export const clearChat = () => AsyncStorage.removeItem(STORAGE_KEYS.chat).catch(() => undefined);
+
+// ---------- Long-term notes the assistant keeps about the farmer ----------
+
+export interface FarmerNote {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+const NOTES_KEY = 'muhinzi_ai_notes_v1';
+
+export const loadNotes = () => readJson<FarmerNote[]>(NOTES_KEY, []);
+
+export async function addNote(text: string): Promise<FarmerNote> {
+  const notes = await loadNotes();
+  const note: FarmerNote = {
+    id: `note-${Date.now().toString(36)}`,
+    text: text.trim().slice(0, 200),
+    createdAt: new Date().toISOString(),
+  };
+  await writeJson(NOTES_KEY, [...notes, note].slice(-40));
+  return note;
+}
+
+export async function removeNote(idOrText: string): Promise<FarmerNote | null> {
+  const notes = await loadNotes();
+  const q = idOrText.toLowerCase();
+  const hit = notes.find((n) => n.id === idOrText) ?? notes.find((n) => n.text.toLowerCase().includes(q));
+  if (!hit) return null;
+  await writeJson(NOTES_KEY, notes.filter((n) => n.id !== hit.id));
+  return hit;
+}
+
+export const clearNotes = () => AsyncStorage.removeItem(NOTES_KEY).catch(() => undefined);

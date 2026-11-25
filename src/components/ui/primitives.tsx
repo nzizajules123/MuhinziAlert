@@ -9,17 +9,25 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { Colors, Radius, Shadows, Spacing, Type } from '@/constants/colors';
+import { Palette, Radius, Shadows, Spacing, Type } from '@/constants/colors';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 export type Tone = 'good' | 'warn' | 'danger' | 'info' | 'neutral';
 
-export const TONE_COLORS: Record<Tone, { fg: string; bg: string }> = {
-  good: { fg: Colors.success, bg: Colors.successSoft },
-  warn: { fg: Colors.warning, bg: Colors.warningSoft },
-  danger: { fg: Colors.danger, bg: Colors.dangerSoft },
-  info: { fg: Colors.info, bg: Colors.infoSoft },
-  neutral: { fg: Colors.textSecondary, bg: Colors.pillBg },
-};
+export function toneColors(Colors: Palette): Record<Tone, { fg: string; bg: string }> {
+  return {
+    good: { fg: Colors.success, bg: Colors.successSoft },
+    warn: { fg: Colors.warning, bg: Colors.warningSoft },
+    danger: { fg: Colors.danger, bg: Colors.dangerSoft },
+    info: { fg: Colors.info, bg: Colors.infoSoft },
+    neutral: { fg: Colors.textSecondary, bg: Colors.pillBg },
+  };
+}
+
+/** Tone colors for the current light/dark theme. */
+export function useToneColors() {
+  return toneColors(useColors());
+}
 
 /** White rounded surface with a soft shadow. */
 export function Card({
@@ -31,6 +39,7 @@ export function Card({
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
 }) {
+  const styles = useStyles();
   return <View style={[styles.card, padded && styles.cardPadded, style]}>{children}</View>;
 }
 
@@ -44,6 +53,7 @@ export function SectionHeader({
   meta?: string;
   onPressMeta?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -72,6 +82,8 @@ export function IconBadge({
   size?: number;
   bg?: string;
 }) {
+  const Colors = useColors();
+  const styles = useStyles();
   return (
     <View
       style={[
@@ -80,7 +92,7 @@ export function IconBadge({
           width: size,
           height: size,
           borderRadius: size * 0.32,
-          backgroundColor: bg ?? TONE_COLORS[tone].bg,
+          backgroundColor: bg ?? toneColors(Colors)[tone].bg,
         },
       ]}>
       {children}
@@ -98,7 +110,9 @@ export function Pill({
   tone?: Tone;
   style?: StyleProp<ViewStyle>;
 }) {
-  const c = TONE_COLORS[tone];
+  const Colors = useColors();
+  const styles = useStyles();
+  const c = toneColors(Colors)[tone];
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }, style]}>
       <View style={[styles.pillDot, { backgroundColor: c.fg }]} />
@@ -112,8 +126,8 @@ export function Pill({
 /** Horizontal progress bar (0..100). */
 export function ProgressBar({
   value,
-  color = Colors.primary,
-  track = Colors.pillBg,
+  color,
+  track,
   height = 8,
 }: {
   value: number;
@@ -121,11 +135,13 @@ export function ProgressBar({
   track?: string;
   height?: number;
 }) {
+  const Colors = useColors();
+  const styles = useStyles();
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <View style={[styles.track, { height, borderRadius: height, backgroundColor: track }]}>
+    <View style={[styles.track, { height, borderRadius: height, backgroundColor: track ?? Colors.pillBg }]}>
       <View
-        style={{ width: `${pct}%`, height, borderRadius: height, backgroundColor: color }}
+        style={{ width: `${pct}%`, height, borderRadius: height, backgroundColor: color ?? Colors.primary }}
       />
     </View>
   );
@@ -145,6 +161,8 @@ export function StatTile({
   tone?: Tone;
   style?: StyleProp<ViewStyle>;
 }) {
+  const Colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.card, styles.statTile, style]}>
       <IconBadge tone={tone} size={36}>
@@ -153,7 +171,7 @@ export function StatTile({
       <Text style={styles.statLabel} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={[styles.statValue, { color: tone === 'neutral' ? Colors.textPrimary : TONE_COLORS[tone].fg }]} numberOfLines={2}>
+      <Text style={[styles.statValue, { color: tone === 'neutral' ? Colors.textPrimary : toneColors(Colors)[tone].fg }]} numberOfLines={2}>
         {value}
       </Text>
     </View>
@@ -166,6 +184,7 @@ export function ScalePressable({
   children,
   ...rest
 }: PressableProps & { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <Pressable
       {...rest}
@@ -175,7 +194,8 @@ export function ScalePressable({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   card: {
     backgroundColor: Colors.card,
     borderRadius: Radius.lg,
@@ -250,4 +270,5 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     transform: [{ scale: 0.97 }],
   },
-});
+})
+);

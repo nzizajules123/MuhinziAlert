@@ -36,17 +36,20 @@ import {
   ScalePressable,
   SectionHeader,
 } from '@/components/ui/primitives';
-import { Colors, Gradients, Radius, Shadows, Spacing, Type } from '@/constants/colors';
+import { Gradients, Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { getRwandaSeason } from '@/services/climateIntelligence';
 import { getCropGuide } from '@/services/cropGuides';
 import { AiCropMeteoAnalysis, analyzeCropWithMeteo } from '@/services/gemini';
 import { CropId } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const DEFAULT_CROPS: CropId[] = ['beans', 'maize', 'irish_potatoes', 'cassava'];
 
 export default function CropsScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const { profile, weather, speakText, isSpeaking, updateProfile } = useApp();
   const dict = t(profile.language);
 
@@ -175,7 +178,7 @@ export default function CropsScreen() {
           <View style={styles.heroDecor} />
           <View style={styles.heroTop}>
             <View style={styles.heroIcon}>
-              <Leaf size={28} color={Colors.primaryDark} strokeWidth={2.2} />
+              <Leaf size={28} color={Colors.onBrandText} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.heroKicker}>{getRwandaSeason(profile.language)}</Text>
@@ -197,7 +200,7 @@ export default function CropsScreen() {
               </Text>
               <Text style={styles.heroProgressPct}>{progressPct}%</Text>
             </View>
-            <ProgressBar value={progressPct} color={Colors.mint} track="rgba(255,255,255,0.18)" />
+            <ProgressBar value={progressPct} color={Colors.onBrand} track="rgba(255,255,255,0.18)" />
           </View>
 
           <ScalePressable
@@ -206,9 +209,9 @@ export default function CropsScreen() {
             accessibilityRole="button"
             accessibilityLabel={isSpeaking ? dict.stopListening : dict.listenUmva}>
             {isSpeaking ? (
-              <VolumeX size={18} color={Colors.primaryDark} strokeWidth={2.4} />
+              <VolumeX size={18} color={Colors.onBrandText} strokeWidth={2.4} />
             ) : (
-              <Volume2 size={18} color={Colors.primaryDark} strokeWidth={2.4} />
+              <Volume2 size={18} color={Colors.onBrandText} strokeWidth={2.4} />
             )}
             <Text style={styles.listenBtnText}>
               {isSpeaking ? dict.stopListening : dict.listenUmva}
@@ -374,7 +377,8 @@ export default function CropsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -486,13 +490,13 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: Colors.mint,
+    backgroundColor: Colors.onBrand,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroKicker: {
     ...Type.overline,
-    color: Colors.mint,
+    color: Colors.onBrand,
   },
   heroTitle: {
     color: Colors.textWhite,
@@ -518,7 +522,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroProgressPct: {
-    color: Colors.mint,
+    color: Colors.onBrand,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -527,12 +531,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.mint,
+    backgroundColor: Colors.onBrand,
     borderRadius: Radius.md,
     paddingVertical: 13,
   },
   listenBtnText: {
-    color: Colors.primaryDark,
+    color: Colors.onBrandText,
     fontSize: 15,
     fontWeight: '800',
   },
@@ -614,7 +618,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.lg,
     borderWidth: 1.5,
-    borderColor: '#BFE3F5',
+    borderColor: Colors.aiBorder,
     gap: Spacing.md,
     ...Shadows.colored('rgba(0, 134, 206, 0.12)'),
   },
@@ -772,4 +776,5 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.textWhite,
   },
-});
+})
+);

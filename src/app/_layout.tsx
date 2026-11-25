@@ -9,8 +9,8 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WeatherNotificationCard } from '@/components/muhinzi/WeatherNotificationCard';
-import { Colors } from '@/constants/colors';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider, useApp } from '@/context/AppContext';
+import { ThemeProvider, useColors, useIsDark } from '@/context/ThemeContext';
 import { notificationsSupported } from '@/services/notifications';
 
 SplashScreen.preventAutoHideAsync();
@@ -45,6 +45,37 @@ function useNotificationNavigation() {
   }, [router]);
 }
 
+/** Applies the light/dark theme chosen in Settings (or the phone's setting). */
+function ThemedApp() {
+  const { settings } = useApp();
+  return (
+    <ThemeProvider mode={settings.theme}>
+      <ThemedStack />
+    </ThemeProvider>
+  );
+}
+
+function ThemedStack() {
+  const Colors = useColors();
+  const isDark = useIsDark();
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: Colors.background },
+        }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="farm-setup" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="advisor" options={{ animation: 'slide_from_bottom' }} />
+      </Stack>
+      <WeatherNotificationCard />
+    </>
+  );
+}
+
 export default function RootLayout() {
   useEffect(() => {
     SplashScreen.hideAsync();
@@ -55,18 +86,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.background },
-          }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="farm-setup" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="advisor" options={{ animation: 'slide_from_bottom' }} />
-        </Stack>
-        <WeatherNotificationCard />
+        <ThemedApp />
       </AppProvider>
     </SafeAreaProvider>
   );

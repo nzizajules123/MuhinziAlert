@@ -36,7 +36,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LiveVoiceChatModal } from '@/components/muhinzi/LiveVoiceChatModal';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
-import { Colors } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
@@ -44,10 +43,13 @@ import { runFarmAgent } from '@/services/farmAgent';
 import { buildMeteoExplanation, getClimateSmartIdeas } from '@/services/gemini';
 import { loadChat, saveChat } from '@/services/storage';
 import { AgentAction, ChatMessage } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 type ExtendedChatMessage = ChatMessage;
 
 export default function AdvisorScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const {
     profile,
@@ -75,21 +77,21 @@ export default function AdvisorScreen() {
   const primaryCrop = getCropDisplayName(profile.crops[0] ?? 'beans', profile.language);
 
   const initialMessages = useMemo<ExtendedChatMessage[]>(() => {
+    const verdict = telemetry.plantingVerdict.toLowerCase();
     const welcomeAi =
       profile.language === 'rw'
-        ? `Muraho! Namaze kumenya ko uhingira muri ${profile.sector} (${telemetry.zone.name.rw}). Ubu turi mu ${telemetry.seasonName}, ubuhehere bw'ubutaka ni ${telemetry.soilMoistureLabel}, kandi igipimo cyo gutera ${primaryCrop} ni ${telemetry.plantingScore}/100. Mbaza ikibazo cyangwa uhitemo igitekerezo hejuru!`
+        ? `Muraho! Ndi Muhinzi, inshuti yawe mu buhinzi 🌱 Muri ${profile.sector} hari ${weather.temperature}°C n'amahirwe ${weather.rainChance}% y'imvura. Uyu munsi wifuza ko tuganira kuki?`
         : profile.language === 'fr'
-          ? `Bonjour ! J'ai identifié votre zone climatique à ${profile.sector} (${telemetry.zone.name.fr}, ${telemetry.seasonName}). Humidité du sol : ${telemetry.soilMoistureLabel}, score de semis : ${telemetry.plantingScore}/100 pour ${primaryCrop}. Posez une question ou choisissez une analyse ci-dessus !`
-          : `Hello! I've identified your microclimate in ${profile.sector} (${telemetry.zone.name.en} • ${telemetry.seasonName}). Soil moisture is ${telemetry.soilMoistureLabel} with a ${telemetry.plantingScore}/100 planting score for ${primaryCrop}. Ask anything or tap an AI analysis card above!`;
+          ? `Bonjour ! Moi c'est Muhinzi, votre copain de ferme 🌱 À ${profile.sector} il fait ${weather.temperature}°C avec ${weather.rainChance}% de pluie, plutôt « ${verdict} » pour ${primaryCrop.toLowerCase()}. On parle de quoi aujourd'hui ?`
+          : `Hey! I'm Muhinzi, your farming buddy 🌱 It's ${weather.temperature}°C in ${profile.sector} with a ${weather.rainChance}% chance of rain, ${verdict.startsWith('ideal') ? 'a nice window' : 'worth being careful'} for ${primaryCrop.toLowerCase()}. What's on your mind today?`;
 
     return [{ id: 'init-a', role: 'assistant', text: welcomeAi, timestamp: 'Now' }];
   }, [
     profile.language,
     profile.sector,
-    telemetry.zone.name,
-    telemetry.seasonName,
-    telemetry.soilMoistureLabel,
-    telemetry.plantingScore,
+    weather.temperature,
+    weather.rainChance,
+    telemetry.plantingVerdict,
     primaryCrop,
   ]);
 
@@ -130,12 +132,12 @@ export default function AdvisorScreen() {
     dict.quickQ3,
   ];
 
-  const handleVoiceExchange = (transcript: string, reply: string) => {
+  const handleVoiceExchange = (transcript: string, reply: string, actions: AgentAction[]) => {
     const now = Date.now();
     setMessages((prev) => [
       ...prev,
       { id: `vu-${now}`, role: 'user', text: transcript, timestamp: 'Voice' },
-      { id: `va-${now + 1}`, role: 'assistant', text: reply, timestamp: 'Voice', live: true },
+      { id: `va-${now + 1}`, role: 'assistant', text: reply, timestamp: 'Voice', live: true, actions },
     ]);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
   };
@@ -517,12 +519,14 @@ export default function AdvisorScreen() {
         visible={voiceOpen}
         onClose={() => setVoiceOpen(false)}
         onExchange={handleVoiceExchange}
+        history={messages}
       />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   actionList: {
     marginTop: 10,
     gap: 8,
@@ -535,7 +539,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#CFEFC8',
+    borderColor: Colors.actionChipBorder,
   },
   actionChipIcon: {
     width: 28,
@@ -945,4 +949,5 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.84,
   },
-});
+})
+);

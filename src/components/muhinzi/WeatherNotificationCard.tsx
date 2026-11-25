@@ -3,11 +3,13 @@ import { CloudLightning, Eye } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 export function WeatherNotificationCard() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { activeNotification, dismissNotification, profile } = useApp();
   const dict = t(profile.language);
@@ -63,7 +65,8 @@ export function WeatherNotificationCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(18, 24, 18, 0.45)',
@@ -164,4 +167,5 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.84,
   },
-});
+})
+);

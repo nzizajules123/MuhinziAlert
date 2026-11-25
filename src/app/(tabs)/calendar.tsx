@@ -27,7 +27,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiFab } from '@/components/muhinzi/AiFab';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
 import { Card, Pill, ScalePressable, SectionHeader } from '@/components/ui/primitives';
-import { Colors, Gradients, Radius, Shadows, Spacing } from '@/constants/colors';
+import { Gradients, Radius, Shadows, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { TaskDraft, useApp } from '@/context/AppContext';
 import { generateWeekPlanDrafts } from '@/services/farmAgent';
@@ -42,6 +42,7 @@ import {
   todayISO,
 } from '@/services/farmTasks';
 import { FarmTask, LanguageCode, TaskCategory } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const RW_MONTHS = [
   'Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena',
@@ -85,6 +86,8 @@ interface EditorState {
 }
 
 export default function CalendarScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const {
     profile,
     weather,
@@ -522,7 +525,8 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
   scrollContent: {
@@ -595,7 +599,7 @@ const styles = StyleSheet.create({
   dayTextSelected: { color: Colors.textWhite },
   dotRow: { flexDirection: 'row', gap: 3, height: 6, marginTop: 2, alignItems: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  rainMark: { width: 10, height: 3, borderRadius: 2, backgroundColor: '#9FD3F2' },
+  rainMark: { width: 10, height: 3, borderRadius: 2, backgroundColor: Colors.rainMark },
 
   dayHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   dayHeaderTitle: { fontSize: 19, fontWeight: '800', color: Colors.textPrimary },
@@ -646,7 +650,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#E0F2F1',
+    backgroundColor: Colors.aiTagBg,
     borderRadius: Radius.pill,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -773,4 +777,5 @@ const styles = StyleSheet.create({
   },
   saveBtnDisabled: { opacity: 0.5 },
   saveBtnText: { color: Colors.textWhite, fontSize: 15, fontWeight: '800' },
-});
+})
+);

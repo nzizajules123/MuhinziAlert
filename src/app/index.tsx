@@ -5,10 +5,11 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Gradients, Shadows } from '@/constants/colors';
+import { Gradients, Shadows } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { LanguageCode } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const LANGUAGES: {
   code: LanguageCode;
@@ -37,6 +38,8 @@ const LANGUAGES: {
 ];
 
 export default function WelcomeScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { profile, isHydrated, updateProfile } = useApp();
   const [selectedLang, setSelectedLang] = useState<LanguageCode>('rw');
@@ -142,7 +145,8 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -183,7 +187,7 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 26,
-    backgroundColor: Colors.mint,
+    backgroundColor: Colors.onBrand,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -237,7 +241,7 @@ const styles = StyleSheet.create({
   langCardSelected: {
     borderColor: Colors.primary,
     borderWidth: 2,
-    backgroundColor: '#FCFFFB',
+    backgroundColor: Colors.surfaceSelected,
   },
   badgeCircle: {
     width: 44,
@@ -310,4 +314,5 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
-});
+})
+);

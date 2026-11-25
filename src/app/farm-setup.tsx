@@ -23,7 +23,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SelectModal } from '@/components/muhinzi/SelectModal';
-import { Colors } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import {
@@ -35,6 +34,7 @@ import {
   getVillagesByLocation,
 } from '@/services/rwandaLocations';
 import { CropId, PresetCropId } from '@/types/app';
+import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const CROP_ITEMS: { id: PresetCropId; icon: 'wheat' | 'leaf' | 'potato' | 'cassava' }[] = [
   { id: 'maize', icon: 'wheat' },
@@ -45,6 +45,8 @@ const CROP_ITEMS: { id: PresetCropId; icon: 'wheat' | 'leaf' | 'potato' | 'cassa
 const PRESET_IDS = new Set<string>(CROP_ITEMS.map((c) => c.id));
 
 export default function FarmSetupScreen() {
+  const Colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { profile, completeOnboarding } = useApp();
   const dict = t(profile.language);
@@ -407,7 +409,8 @@ export default function FarmSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((Colors) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -538,7 +541,7 @@ const styles = StyleSheet.create({
   cropCardActive: {
     borderColor: Colors.primary,
     borderWidth: 2,
-    backgroundColor: '#FCFFFB',
+    backgroundColor: Colors.surfaceSelected,
   },
   cropCheck: {
     position: 'absolute',
@@ -646,4 +649,5 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
-});
+})
+);
