@@ -47,3 +47,6 @@ example
 
 # Release signing key (back this up! never commit)
 /credentials
+
+# Built APKs
+/dist
