@@ -270,7 +270,14 @@ export default function AdvisorScreen() {
   const handlePlantPhoto = async (source: 'camera' | 'library') => {
     setPhotoSheetOpen(false);
     if (loading) return;
-    const photo = await pickPlantPhoto(source).catch(() => null);
+    let photo: Awaited<ReturnType<typeof pickPlantPhoto>> = null;
+    try {
+      photo = await pickPlantPhoto(source);
+    } catch (err) {
+      console.warn('[PlantDoctor] photo failed', err);
+      setMessages((prev) => [...prev, { id: msgId('a'), role: 'assistant', text: dict.photoError, timestamp: 'Now' }]);
+      return;
+    }
     if (photo === 'denied') {
       setMessages((prev) => [...prev, { id: msgId('a'), role: 'assistant', text: dict.cameraDenied, timestamp: 'Now' }]);
       return;

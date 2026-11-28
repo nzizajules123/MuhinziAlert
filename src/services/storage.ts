@@ -114,7 +114,13 @@ export async function loadSessions(): Promise<ChatSession[]> {
 export async function saveSession(session: ChatSession): Promise<void> {
   if (session.messages.length === 0) return;
   const sessions = await readJson<ChatSession[]>(SESSIONS_KEY, []);
-  const trimmed: ChatSession = { ...session, messages: session.messages.slice(-MAX_MESSAGES_PER_SESSION) };
+  const trimmed: ChatSession = {
+    ...session,
+    messages: session.messages.slice(-MAX_MESSAGES_PER_SESSION).map((m) =>
+      // Temporary photo links (web data:/blob: URIs) are large or expire; keep only the hosted ImgBB URL
+      m.imageUri && /^(data|blob):/.test(m.imageUri) ? { ...m, imageUri: undefined } : m
+    ),
+  };
   const next = [trimmed, ...sessions.filter((s) => s.id !== session.id)]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, MAX_SESSIONS);

@@ -267,6 +267,7 @@ export interface TranslationDict {
   levelMedium: string;
   levelHigh: string;
   photoSaved: string;
+  photoError: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -539,6 +540,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelMedium: "Medium",
     levelHigh: "High",
     photoSaved: "Photo saved to your farm records",
+    photoError: "I couldn’t open that photo. Please try another one (JPG or PNG), or take a new photo.",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -819,6 +821,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelMedium: "Biringaniye",
     levelHigh: "Byinshi",
     photoSaved: "Ifoto yabitswe mu makuru y'umurima wawe",
+    photoError: "Sinashoboye gufungura iyo foto. Gerageza indi (JPG cyangwa PNG) cyangwa ufate ifoto nshya.",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -1099,6 +1102,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelMedium: "Moyenne",
     levelHigh: "Élevée",
     photoSaved: "Photo enregistrée dans vos dossiers",
+    photoError: "Impossible d’ouvrir cette photo. Essayez-en une autre (JPG ou PNG) ou prenez une nouvelle photo.",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',

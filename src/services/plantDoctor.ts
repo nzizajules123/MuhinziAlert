@@ -5,6 +5,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { Platform } from 'react-native';
 
 import { getCropDisplayName } from '@/constants/i18n';
 import { backendJson } from '@/services/backend';
@@ -52,8 +53,12 @@ export async function pickPlantPhoto(source: 'camera' | 'library'): Promise<Plan
   }
   const rendered = await ctx.renderAsync();
   const saved = await rendered.saveAsync({ compress: 0.72, format: SaveFormat.JPEG, base64: true });
-  if (!saved.base64) return null;
-  return { uri: saved.uri, base64: saved.base64, width: saved.width, height: saved.height };
+  const base64 = (saved.base64 ?? '').replace(/^data:image\/\w+;base64,/, '');
+  if (!base64) throw new Error('could not read the photo');
+  // On web the manipulator returns a temporary blob: URL that it revokes when the image is
+  // released, so the chat would show a broken image. A data: URI never expires.
+  const uri = Platform.OS === 'web' ? `data:image/jpeg;base64,${base64}` : saved.uri;
+  return { uri, base64, width: saved.width, height: saved.height };
 }
 
 /** Uploads the photo to ImgBB through the backend. Null when the server has no ImgBB key or fails. */
