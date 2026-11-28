@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { AppSettings, ChatMessage, FarmProfile, FarmTask } from '@/types/app';
+import { AppSettings, ChatMessage, ChatSession, FarmProfile, FarmTask } from '@/types/app';
 
 export const STORAGE_KEYS = {
   profile: 'muhinzi_farm_profile_v1',
@@ -63,7 +63,71 @@ export const saveNotifiedAlertIds = (ids: string[]) =>
 export const loadChat = () => readJson<ChatMessage[]>(STORAGE_KEYS.chat, []);
 export const saveChat = (messages: ChatMessage[]) =>
   writeJson(STORAGE_KEYS.chat, messages.slice(-40));
-export const clearChat = () => AsyncStorage.removeItem(STORAGE_KEYS.chat).catch(() => undefined);
+/** Deletes every saved AI conversation. */
+export const clearChat = () =>
+  AsyncStorage.multiRemove([STORAGE_KEYS.chat, SESSIONS_KEY, ACTIVE_CHAT_KEY]).catch(() => undefined);
+
+// ---------- Multiple AI conversations ----------
+
+const SESSIONS_KEY = 'muhinzi_ai_chats_v2';
+const ACTIVE_CHAT_KEY = 'muhinzi_ai_active_chat_v2';
+const MAX_SESSIONS = 30;
+const MAX_MESSAGES_PER_SESSION = 80;
+
+export function newChatId(): string {
+  return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Short title from the first farmer message (or the plant problem for a photo chat). */
+export function chatTitle(messages: ChatMessage[], fallback: string): string {
+  const firstScan = messages.find((m) => m.diagnosis);
+  if (firstScan?.diagnosis) return `📷 ${firstScan.diagnosis.problem}`.slice(0, 48);
+  const firstUser = messages.find((m) => m.role === 'user' && m.text.trim());
+  if (!firstUser) return fallback;
+  const t = firstUser.text.trim().replace(/s+/g, ' ');
+  return t.length > 44 ? `${t.slice(0, 44)}…` : t;
+}
+
+/** All conversations, newest first. Moves the old single chat into the first conversation once. */
+export async function loadSessions(): Promise<ChatSession[]> {
+  const sessions = await readJson<ChatSession[]>(SESSIONS_KEY, []);
+  if (sessions.length === 0) {
+    const legacy = await readJson<ChatMessage[]>(STORAGE_KEYS.chat, []);
+    if (legacy.length > 0) {
+      const now = new Date().toISOString();
+      const migrated: ChatSession = {
+        id: newChatId(),
+        title: chatTitle(legacy, 'Chat'),
+        createdAt: now,
+        updatedAt: now,
+        messages: legacy,
+      };
+      await writeJson(SESSIONS_KEY, [migrated]);
+      await AsyncStorage.removeItem(STORAGE_KEYS.chat).catch(() => undefined);
+      return [migrated];
+    }
+  }
+  return [...sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Creates or updates a conversation (empty ones aren't stored). */
+export async function saveSession(session: ChatSession): Promise<void> {
+  if (session.messages.length === 0) return;
+  const sessions = await readJson<ChatSession[]>(SESSIONS_KEY, []);
+  const trimmed: ChatSession = { ...session, messages: session.messages.slice(-MAX_MESSAGES_PER_SESSION) };
+  const next = [trimmed, ...sessions.filter((s) => s.id !== session.id)]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, MAX_SESSIONS);
+  await writeJson(SESSIONS_KEY, next);
+}
+
+export async function deleteSession(id: string): Promise<void> {
+  const sessions = await readJson<ChatSession[]>(SESSIONS_KEY, []);
+  await writeJson(SESSIONS_KEY, sessions.filter((s) => s.id !== id));
+}
+
+export const loadActiveChatId = () => readJson<string | null>(ACTIVE_CHAT_KEY, null);
+export const saveActiveChatId = (id: string | null) => writeJson(ACTIVE_CHAT_KEY, id);
 
 // ---------- Long-term notes the assistant keeps about the farmer ----------
 

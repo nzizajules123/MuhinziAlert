@@ -31,6 +31,7 @@ const { handleUssdRequest } = require('./ussdHandler');
 const aiProxy = require('./aiProxy');
 const { checkAdmin, checkAppKey, rateLimit } = require('./security');
 const { runRainAlerts, startRainAlertSchedule, subscribe } = require('./smsAlerts');
+const imageUpload = require('./imageUpload');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -205,6 +206,18 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('OK');
     return;
+  }
+
+  // ---------- Plant photo upload (AI plant doctor) -> ImgBB ----------
+  if (req.method === 'POST' && url === '/images/upload') {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!rateLimit(req, 'img', 20, 60 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      return await imageUpload.upload(res, await readJson(req));
+    } catch (err) {
+      console.error('[images]', err);
+      return sendJson(res, 500, { error: 'upload failed' });
+    }
   }
 
   // ---------- SMS from the app (server writes the text) ----------

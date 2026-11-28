@@ -71,6 +71,13 @@
             "extraProguardRules": "# WorkManager (used by expo-background-task) creates its Room database by reflection\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n# react-native-audio-api (Live voice) JNI / native bindings\n-keep class com.swmansion.audioapi.** { *; }"
           }
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MuhinziAlert uses your photos so the AI can check sick plants.",
+          "cameraPermission": "MuhinziAlert uses the camera so you can photograph sick plants for the AI plant doctor."
+        }
       ]
     ],
     "experiments": {

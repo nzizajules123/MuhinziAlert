@@ -66,6 +66,11 @@ export interface ChatMessage {
   timestamp: string;
   live?: boolean;
   actions?: AgentAction[];
+  /** Plant photo shown in the chat (local URI while uploading, then the hosted URL) */
+  imageUri?: string;
+  imageUrl?: string;
+  /** AI plant-doctor result attached to an assistant message */
+  diagnosis?: PlantDiagnosis;
 }
 
 export interface CropTimelineStep {
@@ -127,4 +132,42 @@ export interface AgentAction {
   kind: AgentActionKind;
   label: string;
   taskIds: string[];
+}
+
+/** AI plant-doctor result for one photo. */
+export interface PlantDiagnosis {
+  /** What the plant appears to be (e.g. "Bean", "Maize") */
+  plant: string;
+  healthy: boolean;
+  /** Disease / pest / deficiency name, or "Healthy" */
+  problem: string;
+  /** Type of problem */
+  kind: 'fungal' | 'bacterial' | 'viral' | 'pest' | 'nutrient' | 'water' | 'healthy' | 'unknown';
+  confidence: 'low' | 'medium' | 'high';
+  severity: 'low' | 'medium' | 'high';
+  /** One or two plain sentences */
+  summary: string;
+  symptoms: string[];
+  causes: string[];
+  treatment: {
+    /** Do today */
+    now: string[];
+    organic: string[];
+    /** Products with safety notes */
+    chemical: string[];
+    prevention: string[];
+  };
+  /** When to call an agronomist / extension officer */
+  seekHelp: string;
+  /** Set when the photo was not a plant or was unclear */
+  unclear?: boolean;
+}
+
+/** One saved AI conversation (the farmer can start new chats and reopen old ones). */
+export interface ChatSession {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: ChatMessage[];
 }

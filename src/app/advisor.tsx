@@ -1,6 +1,8 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
+  Camera,
   CalendarCheck,
   CalendarPlus,
   CheckCircle2,
@@ -9,14 +11,16 @@ import {
   Trash2,
   Compass,
   Droplets,
+  History,
   Leaf,
   Lightbulb,
   Mic,
-  RotateCcw,
   Send,
   ShieldAlert,
   Sparkles,
+  SquarePen,
   Sprout,
+  Stethoscope,
   Volume2,
   VolumeX,
 } from 'lucide-react-native';
@@ -34,6 +38,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChatHistorySheet, PlantPhotoSheet } from '@/components/muhinzi/ChatSheets';
+import { DiagnosisCard } from '@/components/muhinzi/DiagnosisCard';
 import { LiveVoiceChatModal } from '@/components/muhinzi/LiveVoiceChatModal';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
 import { getCropDisplayName, t } from '@/constants/i18n';
@@ -41,11 +47,30 @@ import { useApp } from '@/context/AppContext';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
 import { runFarmAgent } from '@/services/farmAgent';
 import { buildMeteoExplanation, getClimateSmartIdeas } from '@/services/gemini';
-import { loadChat, saveChat } from '@/services/storage';
-import { AgentAction, ChatMessage } from '@/types/app';
+import {
+  diagnosePlant,
+  diagnosisToText,
+  pickPlantPhoto,
+  savePlantScan,
+  uploadPlantPhoto,
+} from '@/services/plantDoctor';
+import {
+  chatTitle,
+  deleteSession,
+  loadActiveChatId,
+  loadSessions,
+  newChatId,
+  saveActiveChatId,
+  saveSession,
+} from '@/services/storage';
+import { AgentAction, ChatMessage, ChatSession } from '@/types/app';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 
 type ExtendedChatMessage = ChatMessage;
+
+/** Unique message id (kept outside the component so render stays pure). */
+let msgSeq = 0;
+const msgId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(msgSeq++).toString(36)}`;
 
 export default function AdvisorScreen() {
   const Colors = useColors();
@@ -63,7 +88,6 @@ export default function AdvisorScreen() {
     toggleTaskDone,
     deleteTask,
     updateTask,
-    clearChatHistory,
   } = useApp();
   const dict = t(profile.language);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -98,27 +122,79 @@ export default function AdvisorScreen() {
   const [messages, setMessages] = useState<ExtendedChatMessage[]>(initialMessages);
   const historyLoaded = useRef(false);
 
-  // Restore the saved conversation so the advisor remembers earlier chats.
+  // ----- Separate conversations: start a new chat, reopen or delete old ones -----
+  const [chatId, setChatId] = useState(() => newChatId());
+  const chatCreatedAt = useRef(new Date().toISOString());
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
+
+  const refreshSessions = () => loadSessions().then(setSessions);
+
+  // Reopen the chat the farmer was last in.
   useEffect(() => {
     let active = true;
-    loadChat().then((saved) => {
+    (async () => {
+      const [all, activeId] = await Promise.all([loadSessions(), loadActiveChatId()]);
       if (!active) return;
-      historyLoaded.current = true;
-      if (saved.length > 0) {
-        setMessages((prev) => [...prev.filter((m) => m.id.startsWith('init')), ...saved]);
+      setSessions(all);
+      const last = all.find((s) => s.id === activeId);
+      if (last) {
+        setChatId(last.id);
+        chatCreatedAt.current = last.createdAt;
+        setMessages((prev) => [...prev.filter((m) => m.id.startsWith('init')), ...last.messages]);
         setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
       }
-    });
+      historyLoaded.current = true;
+    })();
     return () => {
       active = false;
     };
   }, []);
 
+  // Save the current chat whenever it changes.
   useEffect(() => {
-    if (historyLoaded.current) {
-      saveChat(messages.filter((m) => !m.id.startsWith('init')));
-    }
-  }, [messages]);
+    if (!historyLoaded.current) return;
+    const real = messages.filter((m) => !m.id.startsWith('init'));
+    if (real.length === 0) return;
+    saveSession({
+      id: chatId,
+      title: chatTitle(real, dict.newChat),
+      createdAt: chatCreatedAt.current,
+      updatedAt: new Date().toISOString(),
+      messages: real,
+    }).then(() => {
+      saveActiveChatId(chatId);
+      refreshSessions();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, chatId]);
+
+  const startNewChat = () => {
+    const id = newChatId();
+    setChatId(id);
+    chatCreatedAt.current = new Date().toISOString();
+    setMessages(initialMessages);
+    setInput('');
+    saveActiveChatId(id);
+    setHistoryOpen(false);
+  };
+
+  const openSession = (session: ChatSession) => {
+    setChatId(session.id);
+    chatCreatedAt.current = session.createdAt;
+    setMessages([...initialMessages, ...session.messages]);
+    saveActiveChatId(session.id);
+    setHistoryOpen(false);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+  };
+
+  const removeSession = async (session: ChatSession) => {
+    await deleteSession(session.id);
+    if (session.id === chatId) startNewChat();
+    refreshSessions();
+  };
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -149,7 +225,7 @@ export default function AdvisorScreen() {
     }
 
     const userMsg: ExtendedChatMessage = {
-      id: `u-${Date.now()}`,
+      id: msgId('u'),
       role: 'user',
       text: prompt,
       timestamp: 'Now',
@@ -173,7 +249,7 @@ export default function AdvisorScreen() {
         tools: { getTasks, addTasks, toggleTaskDone, deleteTask, updateTask },
       });
       const aiMsg: ExtendedChatMessage = {
-        id: `a-${Date.now()}`,
+        id: msgId('a'),
         role: 'assistant',
         text: res.text,
         timestamp: 'Now',
@@ -190,9 +266,57 @@ export default function AdvisorScreen() {
     }
   };
 
-  const handleResetChat = () => {
-    setMessages(initialMessages);
-    clearChatHistory();
+  /** Photo of a sick plant → upload to ImgBB + AI diagnosis → card in chat → saved to Firebase. */
+  const handlePlantPhoto = async (source: 'camera' | 'library') => {
+    setPhotoSheetOpen(false);
+    if (loading) return;
+    const photo = await pickPlantPhoto(source).catch(() => null);
+    if (photo === 'denied') {
+      setMessages((prev) => [...prev, { id: msgId('a'), role: 'assistant', text: dict.cameraDenied, timestamp: 'Now' }]);
+      return;
+    }
+    if (!photo) return;
+
+    const note = input.trim();
+    setInput('');
+    const userMsgId = msgId('u');
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: 'user', text: note || dict.plantPhotoSent, timestamp: 'Now', imageUri: photo.uri },
+    ]);
+    setLoading(true);
+    setScanning(true);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+
+    try {
+      // Upload and diagnose at the same time
+      const [uploaded, diagnosis] = await Promise.all([
+        uploadPlantPhoto(photo).catch(() => null),
+        diagnosePlant({ photo, profile, weather, note }),
+      ]);
+
+      if (uploaded) {
+        // Keep the hosted copy so the photo still shows after the phone clears its cache
+        setMessages((prev) => prev.map((m) => (m.id === userMsgId ? { ...m, imageUrl: uploaded.displayUrl } : m)));
+      }
+
+      if (!diagnosis) {
+        setMessages((prev) => [...prev, { id: msgId('a'), role: 'assistant', text: dict.plantDiagFailed, timestamp: 'Now' }]);
+        return;
+      }
+
+      const text = diagnosisToText(diagnosis, profile.language);
+      setMessages((prev) => [
+        ...prev,
+        { id: msgId('a'), role: 'assistant', text, timestamp: 'Now', live: true, diagnosis },
+      ]);
+      if (uploaded) savePlantScan({ profile, image: uploaded, diagnosis, chatId });
+      if (settings.aiAutoSpeak && !isSpeaking) speakText(`${diagnosis.problem}. ${diagnosis.summary}`);
+    } finally {
+      setLoading(false);
+      setScanning(false);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+    }
   };
 
   const renderAction = (action: AgentAction, idx: number) => {
@@ -295,9 +419,18 @@ export default function AdvisorScreen() {
 
             <Pressable
               style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
-              onPress={handleResetChat}
-              accessibilityLabel="Reset chat">
-              <RotateCcw size={16} color={Colors.textSecondary} strokeWidth={2.2} />
+              onPress={() => {
+                refreshSessions();
+                setHistoryOpen(true);
+              }}
+              accessibilityLabel={dict.chatHistory}>
+              <History size={17} color={Colors.textSecondary} strokeWidth={2.2} />
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}
+              onPress={startNewChat}
+              accessibilityLabel={dict.newChat}>
+              <SquarePen size={16} color={Colors.textSecondary} strokeWidth={2.2} />
             </Pressable>
           </View>
 
@@ -389,6 +522,25 @@ export default function AdvisorScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.ideasRow}>
+            <Pressable
+              onPress={() => setPhotoSheetOpen(true)}
+              disabled={loading}
+              style={({ pressed }) => [styles.ideaCard, styles.plantDoctorCard, pressed && styles.pressed]}>
+              <View style={styles.ideaTopRow}>
+                <View style={[styles.ideaIconWrap, styles.plantDoctorIcon]}>
+                  <Stethoscope size={18} color={Colors.textWhite} strokeWidth={2.2} />
+                </View>
+                <View style={styles.ideaTag}>
+                  <Text style={styles.ideaTagText} numberOfLines={1}>
+                    📷 AI
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.ideaTitle}>{dict.plantDoctor}</Text>
+              <Text style={styles.ideaDesc} numberOfLines={2}>
+                {dict.plantDoctorDesc}
+              </Text>
+            </Pressable>
             {smartIdeas.map((idea) => (
               <Pressable
                 key={idea.id}
@@ -416,7 +568,15 @@ export default function AdvisorScreen() {
             {messages.map((msg) => {
               if (msg.role === 'user') {
                 return (
-                  <View key={msg.id} style={styles.userBubble}>
+                  <View key={msg.id} style={[styles.userBubble, !!(msg.imageUrl || msg.imageUri) && styles.userPhotoBubble]}>
+                    {!!(msg.imageUrl || msg.imageUri) && (
+                      <Image
+                        source={{ uri: msg.imageUrl || msg.imageUri }}
+                        style={styles.userPhoto}
+                        contentFit="cover"
+                        transition={150}
+                      />
+                    )}
                     <Text style={styles.userBubbleText}>{msg.text}</Text>
                   </View>
                 );
@@ -442,7 +602,11 @@ export default function AdvisorScreen() {
                       <Volume2 size={15} color={Colors.primary} strokeWidth={2.2} />
                     </Pressable>
                   </View>
-                  <Text style={styles.aiBubbleText}>{msg.text}</Text>
+                  {msg.diagnosis ? (
+                    <DiagnosisCard diagnosis={msg.diagnosis} lang={profile.language} />
+                  ) : (
+                    <Text style={styles.aiBubbleText}>{msg.text}</Text>
+                  )}
                   {msg.actions && msg.actions.length > 0 && (
                     <View style={styles.actionList}>
                       {msg.actions.map(renderAction)}
@@ -461,7 +625,7 @@ export default function AdvisorScreen() {
             {loading && (
               <View style={styles.loadingBubble}>
                 <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={styles.loadingText}>{dict.thinking}</Text>
+                <Text style={styles.loadingText}>{scanning ? dict.plantChecking : dict.thinking}</Text>
               </View>
             )}
           </View>
@@ -491,6 +655,13 @@ export default function AdvisorScreen() {
             accessibilityLabel="Start live voice chat with AI">
             <Mic size={20} color={Colors.primary} strokeWidth={2.3} />
           </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.micBtn, pressed && styles.pressed]}
+            onPress={() => setPhotoSheetOpen(true)}
+            disabled={loading}
+            accessibilityLabel={dict.plantDoctorTitle}>
+            <Camera size={20} color={Colors.primary} strokeWidth={2.3} />
+          </Pressable>
 
           <TextInput
             value={input}
@@ -515,6 +686,23 @@ export default function AdvisorScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      <ChatHistorySheet
+        visible={historyOpen}
+        sessions={sessions}
+        currentId={chatId}
+        lang={profile.language}
+        onClose={() => setHistoryOpen(false)}
+        onOpen={openSession}
+        onDelete={removeSession}
+        onNewChat={startNewChat}
+      />
+      <PlantPhotoSheet
+        visible={photoSheetOpen}
+        lang={profile.language}
+        onClose={() => setPhotoSheetOpen(false)}
+        onPick={handlePlantPhoto}
+      />
+
       {/* Mounted only while open, so the microphone is never touched until the farmer starts a call */}
       {voiceOpen && (
         <LiveVoiceChatModal
@@ -530,6 +718,24 @@ export default function AdvisorScreen() {
 
 const useStyles = makeStyles((Colors) =>
   StyleSheet.create({
+  userPhotoBubble: {
+    padding: 6,
+    gap: 6,
+  },
+  userPhoto: {
+    width: 230,
+    height: 230,
+    borderRadius: 14,
+    backgroundColor: Colors.pillBg,
+  },
+  plantDoctorCard: {
+    borderColor: Colors.success,
+    borderWidth: 1.5,
+    backgroundColor: Colors.successSoft,
+  },
+  plantDoctorIcon: {
+    backgroundColor: Colors.success,
+  },
   actionList: {
     marginTop: 10,
     gap: 8,
