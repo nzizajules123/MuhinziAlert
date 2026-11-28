@@ -234,6 +234,40 @@ export interface TranslationDict {
   voiceTryAsking: string;
   voiceRainTomorrow: string;
   voiceEnd: string;
+  newChat: string;
+  chatHistory: string;
+  noChats: string;
+  deleteChat: string;
+  currentChat: string;
+  messagesCount: string;
+  plantDoctor: string;
+  plantDoctorDesc: string;
+  plantDoctorTitle: string;
+  takePhoto: string;
+  chooseGallery: string;
+  photoTip: string;
+  plantPhotoSent: string;
+  plantChecking: string;
+  plantDiagFailed: string;
+  cameraDenied: string;
+  dxHealthy: string;
+  dxUnclear: string;
+  dxConfidence: string;
+  dxSeverity: string;
+  dxSymptoms: string;
+  dxCauses: string;
+  dxDoToday: string;
+  dxOrganic: string;
+  dxChemical: string;
+  dxChemicalSafety: string;
+  dxPrevention: string;
+  dxSeekHelp: string;
+  dxDisclaimer: string;
+  levelLow: string;
+  levelMedium: string;
+  levelHigh: string;
+  photoSaved: string;
+  photoError: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -473,6 +507,40 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     voiceTryAsking: "Try asking",
     voiceRainTomorrow: "Will it rain tomorrow?",
     voiceEnd: "End",
+    newChat: "New chat",
+    chatHistory: "Your chats",
+    noChats: "No saved chats yet. Ask something to start one.",
+    deleteChat: "Delete chat",
+    currentChat: "Current",
+    messagesCount: "{n} messages",
+    plantDoctor: "Plant doctor",
+    plantDoctorDesc: "Photo of a sick plant → diagnosis & cure",
+    plantDoctorTitle: "Check a sick plant",
+    takePhoto: "Take a photo",
+    chooseGallery: "Choose from gallery",
+    photoTip: "Take a close, sharp photo of the affected leaves or stem in daylight. You can type a short note first (e.g. \"beans, spots for 3 days\").",
+    plantPhotoSent: "Please check this plant.",
+    plantChecking: "Checking your plant…",
+    plantDiagFailed: "I couldn't analyse that photo right now. Please check your internet and try again, ideally with a closer, sharper photo.",
+    cameraDenied: "Camera permission is needed to take a plant photo. You can also choose one from your gallery.",
+    dxHealthy: "Looks healthy",
+    dxUnclear: "Photo unclear",
+    dxConfidence: "Confidence",
+    dxSeverity: "Severity",
+    dxSymptoms: "What I see",
+    dxCauses: "Likely causes",
+    dxDoToday: "Do this today",
+    dxOrganic: "Natural / organic treatment",
+    dxChemical: "Chemical treatment",
+    dxChemicalSafety: "Wear gloves and a mask, follow the label, and respect the waiting time before harvest.",
+    dxPrevention: "Prevent it next time",
+    dxSeekHelp: "When to get expert help",
+    dxDisclaimer: "AI estimate from a photo — confirm with your local agronomist before spraying.",
+    levelLow: "Low",
+    levelMedium: "Medium",
+    levelHigh: "High",
+    photoSaved: "Photo saved to your farm records",
+    photoError: "I couldn’t open that photo. Please try another one (JPG or PNG), or take a new photo.",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -720,6 +788,40 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     voiceTryAsking: "Gerageza kubaza",
     voiceRainTomorrow: "Ejo hazagwa imvura?",
     voiceEnd: "Soza",
+    newChat: "Ikiganiro gishya",
+    chatHistory: "Ibiganiro byawe",
+    noChats: "Nta biganiro birabikwa. Baza ikintu utangire.",
+    deleteChat: "Siba ikiganiro",
+    currentChat: "Kiriho",
+    messagesCount: "Ubutumwa {n}",
+    plantDoctor: "Muganga w'ibihingwa",
+    plantDoctorDesc: "Ifoto y'igihingwa kirwaye → indwara n'umuti",
+    plantDoctorTitle: "Suzuma igihingwa kirwaye",
+    takePhoto: "Fata ifoto",
+    chooseGallery: "Hitamo mu mafoto",
+    photoTip: "Fata ifoto ya hafi kandi igaragara neza y'amababi cyangwa uruti birwaye ku manywa. Ushobora kubanza kwandika ijambo rito.",
+    plantPhotoSent: "Nyamuneka suzuma iki gihingwa.",
+    plantChecking: "Ndasuzuma igihingwa cyawe…",
+    plantDiagFailed: "Sinashoboye gusuzuma iyo foto ubu. Reba interineti wongere ugerageze, ufate ifoto ya hafi igaragara neza.",
+    cameraDenied: "Uruhushya rwa kamera rurakenewe. Ushobora no guhitamo ifoto mu mafoto yawe.",
+    dxHealthy: "Kirasa n'igifite ubuzima bwiza",
+    dxUnclear: "Ifoto ntigaragara neza",
+    dxConfidence: "Icyizere",
+    dxSeverity: "Uburemere",
+    dxSymptoms: "Ibyo mbona",
+    dxCauses: "Impamvu zishoboka",
+    dxDoToday: "Kora ibi uyu munsi",
+    dxOrganic: "Umuti kamere",
+    dxChemical: "Imiti",
+    dxChemicalSafety: "Ambara uturindantoki n'agapfukamunwa, ukurikize amabwiriza kandi wubahirize igihe cyo gutegereza mbere yo gusarura.",
+    dxPrevention: "Uko wabyirinda",
+    dxSeekHelp: "Igihe cyo gushaka impuguke",
+    dxDisclaimer: "Ni igereranya rya AI rishingiye ku ifoto — banza ubaze umujyanama w'ubuhinzi mbere yo gutera umuti.",
+    levelLow: "Bike",
+    levelMedium: "Biringaniye",
+    levelHigh: "Byinshi",
+    photoSaved: "Ifoto yabitswe mu makuru y'umurima wawe",
+    photoError: "Sinashoboye gufungura iyo foto. Gerageza indi (JPG cyangwa PNG) cyangwa ufate ifoto nshya.",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -967,6 +1069,40 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     voiceTryAsking: "Essayez de demander",
     voiceRainTomorrow: "Va-t-il pleuvoir demain ?",
     voiceEnd: "Fin",
+    newChat: "Nouvelle discussion",
+    chatHistory: "Vos discussions",
+    noChats: "Aucune discussion enregistrée. Posez une question pour commencer.",
+    deleteChat: "Supprimer",
+    currentChat: "En cours",
+    messagesCount: "{n} messages",
+    plantDoctor: "Docteur des plantes",
+    plantDoctorDesc: "Photo d'une plante malade → diagnostic et traitement",
+    plantDoctorTitle: "Examiner une plante malade",
+    takePhoto: "Prendre une photo",
+    chooseGallery: "Choisir dans la galerie",
+    photoTip: "Prenez une photo nette et rapprochée des feuilles atteintes, à la lumière du jour. Vous pouvez d'abord écrire une courte note.",
+    plantPhotoSent: "Pouvez-vous examiner cette plante ?",
+    plantChecking: "J'examine votre plante…",
+    plantDiagFailed: "Je n'ai pas pu analyser cette photo. Vérifiez la connexion et réessayez avec une photo plus nette.",
+    cameraDenied: "L'accès à la caméra est nécessaire. Vous pouvez aussi choisir une photo dans la galerie.",
+    dxHealthy: "Semble en bonne santé",
+    dxUnclear: "Photo peu claire",
+    dxConfidence: "Confiance",
+    dxSeverity: "Gravité",
+    dxSymptoms: "Ce que je vois",
+    dxCauses: "Causes probables",
+    dxDoToday: "À faire aujourd'hui",
+    dxOrganic: "Traitement naturel / bio",
+    dxChemical: "Traitement chimique",
+    dxChemicalSafety: "Portez gants et masque, suivez l'étiquette et respectez le délai avant récolte.",
+    dxPrevention: "Prévenir à l'avenir",
+    dxSeekHelp: "Quand consulter un expert",
+    dxDisclaimer: "Estimation de l'IA à partir d'une photo — confirmez avec un agronome avant de traiter.",
+    levelLow: "Faible",
+    levelMedium: "Moyenne",
+    levelHigh: "Élevée",
+    photoSaved: "Photo enregistrée dans vos dossiers",
+    photoError: "Impossible d’ouvrir cette photo. Essayez-en une autre (JPG ou PNG) ou prenez une nouvelle photo.",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',
