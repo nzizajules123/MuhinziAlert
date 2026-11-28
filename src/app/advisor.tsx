@@ -129,6 +129,7 @@ export default function AdvisorScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [brokenPhotos, setBrokenPhotos] = useState<Record<string, boolean>>({});
 
   const refreshSessions = () => loadSessions().then(setSessions);
 
@@ -576,14 +577,22 @@ export default function AdvisorScreen() {
               if (msg.role === 'user') {
                 return (
                   <View key={msg.id} style={[styles.userBubble, !!(msg.imageUrl || msg.imageUri) && styles.userPhotoBubble]}>
-                    {!!(msg.imageUrl || msg.imageUri) && (
-                      <Image
-                        source={{ uri: msg.imageUrl || msg.imageUri }}
-                        style={styles.userPhoto}
-                        contentFit="cover"
-                        transition={150}
-                      />
-                    )}
+                    {!!(msg.imageUrl || msg.imageUri) &&
+                      (brokenPhotos[msg.id] ? (
+                        // e.g. an iPhone HEIC photo in a browser that can't display HEIC
+                        <View style={[styles.userPhoto, styles.photoPlaceholder]}>
+                          <Camera size={30} color={Colors.textWhite} strokeWidth={2} />
+                          <Text style={styles.photoPlaceholderText}>{dict.photoNoPreview}</Text>
+                        </View>
+                      ) : (
+                        <Image
+                          source={{ uri: msg.imageUrl || msg.imageUri }}
+                          style={styles.userPhoto}
+                          contentFit="cover"
+                          transition={150}
+                          onError={() => setBrokenPhotos((prev) => ({ ...prev, [msg.id]: true }))}
+                        />
+                      ))}
                     <Text style={styles.userBubbleText}>{msg.text}</Text>
                   </View>
                 );
@@ -728,6 +737,19 @@ const useStyles = makeStyles((Colors) =>
   userPhotoBubble: {
     padding: 6,
     gap: 6,
+  },
+  photoPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    paddingHorizontal: 16,
+  },
+  photoPlaceholderText: {
+    color: Colors.textWhite,
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   userPhoto: {
     width: 230,

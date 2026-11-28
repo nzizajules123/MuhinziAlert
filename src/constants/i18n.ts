@@ -268,6 +268,7 @@ export interface TranslationDict {
   levelHigh: string;
   photoSaved: string;
   photoError: string;
+  photoNoPreview: string;
   crops: Record<PresetCropId, string>;
   cropsShort: Record<PresetCropId, string>;
 }
@@ -541,6 +542,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelHigh: "High",
     photoSaved: "Photo saved to your farm records",
     photoError: "I couldn’t open that photo. Please try another one (JPG or PNG), or take a new photo.",
+    photoNoPreview: "Photo sent (this browser can’t preview this photo type)",
     crops: {
       maize: 'Maize',
       beans: 'Beans',
@@ -822,6 +824,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelHigh: "Byinshi",
     photoSaved: "Ifoto yabitswe mu makuru y'umurima wawe",
     photoError: "Sinashoboye gufungura iyo foto. Gerageza indi (JPG cyangwa PNG) cyangwa ufate ifoto nshya.",
+    photoNoPreview: "Ifoto yoherejwe (iyi mashakisha ntishobora kuyigaragaza)",
     crops: {
       maize: 'Ibigori',
       beans: 'Ibishyimbo',
@@ -1103,6 +1106,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     levelHigh: "Élevée",
     photoSaved: "Photo enregistrée dans vos dossiers",
     photoError: "Impossible d’ouvrir cette photo. Essayez-en une autre (JPG ou PNG) ou prenez une nouvelle photo.",
+    photoNoPreview: "Photo envoyée (aperçu non pris en charge par ce navigateur)",
     crops: {
       maize: 'Maïs',
       beans: 'Haricots',

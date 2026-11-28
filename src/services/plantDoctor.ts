@@ -17,9 +17,15 @@ import { FarmProfile, PlantDiagnosis, WeatherData } from '@/types/app';
 export interface PlantPhoto {
   uri: string;
   base64: string;
+  /** image/jpeg after resizing; the original type (e.g. image/heic) when resizing wasn't possible */
+  mimeType: string;
   width: number;
   height: number;
 }
+
+// Original photos sent without resizing must stay reasonably small for upload + AI.
+const MAX_ORIGINAL_BYTES = 7 * 1024 * 1024;
+const AI_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
 export interface UploadedImage {
   url: string;
@@ -40,25 +46,53 @@ export async function pickPlantPhoto(source: 'camera' | 'library'): Promise<Plan
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return 'denied';
   }
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9, allowsEditing: false };
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ['images'],
+    quality: 0.9,
+    allowsEditing: false,
+    // Keep the original's data too, as a fallback when it can't be resized (e.g. HEIC in Chrome)
+    base64: true,
+  };
   const result =
     source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled || !result.assets?.[0]) return null;
 
   const asset = result.assets[0];
-  const landscape = asset.width >= asset.height;
-  const ctx = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > MAX_SIDE) {
-    ctx.resize(landscape ? { width: MAX_SIDE, height: null } : { width: null, height: MAX_SIDE });
+
+  // 1) Normal path: resize to ~1024px JPEG (fast upload, small AI request)
+  try {
+    const landscape = asset.width >= asset.height;
+    const ctx = ImageManipulator.manipulate(asset.uri);
+    if (Math.max(asset.width, asset.height) > MAX_SIDE) {
+      ctx.resize(landscape ? { width: MAX_SIDE, height: null } : { width: null, height: MAX_SIDE });
+    }
+    const rendered = await ctx.renderAsync();
+    const saved = await rendered.saveAsync({ compress: 0.72, format: SaveFormat.JPEG, base64: true });
+    const base64 = (saved.base64 ?? '').replace(/^data:image\/[\w.+-]+;base64,/, '');
+    if (base64) {
+      // On web the manipulator returns a temporary blob: URL that it revokes when the image is
+      // released, so the chat would show a broken image. A data: URI never expires.
+      const uri = Platform.OS === 'web' ? `data:image/jpeg;base64,${base64}` : saved.uri;
+      return { uri, base64, mimeType: 'image/jpeg', width: saved.width, height: saved.height };
+    }
+  } catch (err) {
+    // Browsers can't decode some formats (iPhone HEIC photos in Chrome, very large images…)
+    console.warn('[PlantDoctor] resize failed, using the original photo', err);
   }
-  const rendered = await ctx.renderAsync();
-  const saved = await rendered.saveAsync({ compress: 0.72, format: SaveFormat.JPEG, base64: true });
-  const base64 = (saved.base64 ?? '').replace(/^data:image\/\w+;base64,/, '');
+
+  // 2) Fallback: send the original photo as it is (Gemini reads JPEG, PNG, WebP and HEIC)
+  const fromUri = asset.uri.startsWith('data:') ? asset.uri.slice(asset.uri.indexOf(',') + 1) : '';
+  const base64 = (asset.base64 ?? fromUri).replace(/^data:image\/[\w.+-]+;base64,/, '');
+  const mimeType = (
+    asset.mimeType ||
+    asset.uri.match(/^data:(image\/[\w.+-]+);/)?.[1] ||
+    (asset.fileName?.toLowerCase().match(/\.hei[cf]$/) ? 'image/heic' : 'image/jpeg')
+  ).toLowerCase();
   if (!base64) throw new Error('could not read the photo');
-  // On web the manipulator returns a temporary blob: URL that it revokes when the image is
-  // released, so the chat would show a broken image. A data: URI never expires.
-  const uri = Platform.OS === 'web' ? `data:image/jpeg;base64,${base64}` : saved.uri;
-  return { uri, base64, width: saved.width, height: saved.height };
+  if ((base64.length * 3) / 4 > MAX_ORIGINAL_BYTES) throw new Error('photo too large');
+  if (!AI_IMAGE_TYPES.includes(mimeType)) throw new Error(`unsupported photo type ${mimeType}`);
+  const uri = Platform.OS === 'web' ? `data:${mimeType};base64,${base64}` : asset.uri;
+  return { uri, base64, mimeType, width: asset.width, height: asset.height };
 }
 
 /** Uploads the photo to ImgBB through the backend. Null when the server has no ImgBB key or fails. */
@@ -156,7 +190,7 @@ export async function diagnosePlant(params: {
       {
         role: 'user',
         parts: [
-          { inline_data: { mime_type: 'image/jpeg', data: photo.base64 } },
+          { inline_data: { mime_type: photo.mimeType, data: photo.base64 } },
           { text: note?.trim() ? `Farmer's note: ${note.trim()}` : 'What is wrong with this plant and how do I cure it?' },
         ],
       },
