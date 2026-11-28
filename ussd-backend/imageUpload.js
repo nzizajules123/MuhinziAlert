@@ -25,12 +25,17 @@ async function upload(res, body) {
   const bytes = Math.floor((base64.length * 3) / 4);
   if (bytes > MAX_BYTES) return json(res, 413, { error: 'image too large' });
 
-  // Only accept real images (JPEG / PNG / WebP magic bytes)
-  const head = Buffer.from(base64.slice(0, 24), 'base64');
+  // Only accept real images, checked by their magic bytes: JPEG, PNG, WebP, HEIC/HEIF, AVIF
+  const head = Buffer.from(base64.slice(0, 32), 'base64');
   const isJpeg = head[0] === 0xff && head[1] === 0xd8;
   const isPng = head[0] === 0x89 && head[1] === 0x50;
   const isWebp = head.slice(0, 4).toString() === 'RIFF' && head.slice(8, 12).toString() === 'WEBP';
-  if (!isJpeg && !isPng && !isWebp) return json(res, 415, { error: 'only JPEG, PNG or WebP images' });
+  // ISO-BMFF images (iPhone HEIC, AVIF): "ftyp" box at byte 4, then the brand
+  const brand = head.slice(4, 8).toString() === 'ftyp' ? head.slice(8, 12).toString() : '';
+  const isHeifFamily = ['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'].includes(brand);
+  if (!isJpeg && !isPng && !isWebp && !isHeifFamily) {
+    return json(res, 415, { error: 'only JPEG, PNG, WebP, HEIC or AVIF images' });
+  }
 
   const name = String(body.name || `plant-${Date.now()}`).replace(/[^\w.-]/g, '').slice(0, 60);
   const form = new URLSearchParams({ image: base64, name });
