@@ -42,6 +42,7 @@ import { useApp } from '@/context/AppContext';
 import { buildCompanionPrompt, buildOpeningLine } from '@/services/companion';
 import { isElevenLabsConfigured, synthesizeSpeech, transcribeSpeech, voiceName } from '@/services/elevenlabs';
 import { executeAgentTool, FARM_TOOL_DECLARATIONS, runFarmAgent } from '@/services/farmAgent';
+import { diaryContextForAi, diaryStore } from '@/services/farmDiary';
 import { transcribeAudioWithGemini } from '@/services/gemini';
 import { isLiveVoiceSupported, LiveState, LiveVoiceSession } from '@/services/geminiLive';
 import { loadNotes } from '@/services/storage';
@@ -407,7 +408,7 @@ export function LiveVoiceChatModal({ visible, onClose, onExchange, history = [] 
     });
     sessionRef.current = session;
     await session.start({
-      systemPrompt: buildCompanionPrompt({ profile, weather, tasks, alerts, notes, recent, mode: 'voice' }),
+      systemPrompt: buildCompanionPrompt({ profile, weather, tasks, alerts, notes, recent, diary: diaryContextForAi(await diaryStore.load()), mode: 'voice' }),
       opening: buildOpeningLine({ tasks, alerts, notes }),
       tools: FARM_TOOL_DECLARATIONS,
     });

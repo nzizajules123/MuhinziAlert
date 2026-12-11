@@ -7,6 +7,7 @@ import { Radius, Shadows, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
 import { makeStyles, useColors } from '@/context/ThemeContext';
+import { OfflineBanner } from '@/components/muhinzi/ToolKit';
 
 function greetingKey(): 'greetingMorning' | 'greetingAfternoon' | 'greetingEvening' {
   const h = new Date().getHours();
@@ -24,6 +25,7 @@ export function TopHeader({ title }: { title?: string }) {
   const urgentCount = unseenAlertCount;
 
   return (
+    <>
     <View style={styles.container}>
       <View style={styles.left}>
         <Text style={styles.greeting} numberOfLines={1}>
@@ -57,6 +59,8 @@ export function TopHeader({ title }: { title?: string }) {
         )}
       </Pressable>
     </View>
+    <OfflineBanner />
+    </>
   );
 }
 

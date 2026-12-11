@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import {
   collection,
@@ -57,6 +58,12 @@ export function normalizeRwandaPhone(phone: string): string {
     return `+250${digits}`;
   }
   return phone.trim();
+}
+
+/** The id a farmer's records are saved under: their phone number when they gave one. */
+export function farmerIdOf(profile: Pick<FarmProfile, 'phoneNumber' | 'id'>): string {
+  const phone = normalizeRwandaPhone(profile.phoneNumber || '');
+  return phone && phone.length >= 12 ? phone : profile.id;
 }
 
 /**
@@ -125,8 +132,11 @@ export async function registerUssdFarmerInFirebase(params: {
   return saveFarmerToFirebase(profile);
 }
 
+const ALERTS_CACHE_KEY = 'muhinzi_remote_alerts_v1';
+
 /**
  * Fetches recent district alerts from Firestore `alerts` collection if configured.
+ * The last good answer is saved on the phone and shown when there is no internet.
  */
 export async function fetchFirebaseAlerts(district: string): Promise<AlertItem[]> {
   const db = getDb();
@@ -142,7 +152,7 @@ export async function fetchFirebaseAlerts(district: string): Promise<AlertItem[]
       limit(10)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => {
+    const items = snapshot.docs.map((d) => {
       const data = d.data();
       return {
         id: d.id,
@@ -155,7 +165,14 @@ export async function fetchFirebaseAlerts(district: string): Promise<AlertItem[]
         createdAt: String(data.createdAt ?? new Date().toISOString()),
       };
     });
+    AsyncStorage.setItem(`${ALERTS_CACHE_KEY}_${district}`, JSON.stringify(items)).catch(() => undefined);
+    return items;
   } catch {
-    return [];
+    try {
+      const cached = await AsyncStorage.getItem(`${ALERTS_CACHE_KEY}_${district}`);
+      return cached ? (JSON.parse(cached) as AlertItem[]) : [];
+    } catch {
+      return [];
+    }
   }
 }

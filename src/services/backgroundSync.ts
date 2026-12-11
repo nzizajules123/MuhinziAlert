@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 import { countDueTasks } from '@/services/farmTasks';
 import { fetchFirebaseAlerts } from '@/services/firebase';
 import { buildForecastAlerts } from '@/services/forecastAlerts';
+import { fetchOutbreaks, outbreakAlerts } from '@/services/outbreaks';
 import {
   configureNotifications,
   presentAlertNotification,
@@ -47,8 +48,15 @@ export async function runAlertSync(): Promise<AlertItem[]> {
     profile.sector ?? '',
     profile.language ?? 'en'
   );
-  const remote = await fetchFirebaseAlerts(profile.district);
-  const alerts = [...remote, ...buildForecastAlerts(weather, profile.language ?? 'en', profile.district)];
+  const [remote, outbreaks] = await Promise.all([
+    fetchFirebaseAlerts(profile.district),
+    fetchOutbreaks(profile).catch(() => ({ report: null })),
+  ]);
+  const alerts = [
+    ...remote,
+    ...outbreakAlerts(outbreaks.report, profile.language ?? 'en'),
+    ...buildForecastAlerts(weather, profile.language ?? 'en', profile.district),
+  ];
 
   const [notified, seen, tasks] = await Promise.all([
     loadNotifiedAlertIds(),

@@ -23,6 +23,16 @@ import {
   TASK_CATEGORIES,
   todayISO,
 } from '@/services/farmTasks';
+import {
+  addRecord,
+  COST_CATEGORIES,
+  CostCategory,
+  diaryContextForAi,
+  diaryStore,
+  formatKg,
+  formatRwf,
+  plotForCrop,
+} from '@/services/farmDiary';
 import { addNote, loadNotes, removeNote } from '@/services/storage';
 import {
   AgentAction,
@@ -126,6 +136,25 @@ export const FARM_TOOL_DECLARATIONS = [
           type: 'OBJECT',
           properties: { note: { type: 'STRING', description: 'The note id, or words from the note' } },
           required: ['note'],
+        },
+      },
+      {
+        name: 'add_farm_record',
+        description:
+          "Write money spent, a harvest or a sale into the farmer's farm diary (for example \"I spent 20,000 on fertilizer for beans\", \"we harvested 300 kg of maize\", \"sold 100 kg of beans for 90,000\"). Call it straight away when they tell you such a fact.",
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            kind: { type: 'STRING', enum: ['cost', 'harvest', 'sale'] },
+            crop: { type: 'STRING', description: 'Crop the record is for, in English if possible (e.g. beans, maize)' },
+            plot_name: { type: 'STRING', description: 'Optional plot/field name the farmer used' },
+            amount_rwf: { type: 'NUMBER', description: 'Money in Rwandan francs (cost or sale)' },
+            quantity_kg: { type: 'NUMBER', description: 'Kilograms harvested or sold' },
+            category: { type: 'STRING', enum: [...COST_CATEGORIES], description: 'For costs' },
+            date: { type: 'STRING', description: 'YYYY-MM-DD, default today' },
+            note: { type: 'STRING' },
+          },
+          required: ['kind', 'crop'],
         },
       },
       {
@@ -245,6 +274,32 @@ export async function executeAgentTool(
         });
       }
       return { ok: true, added: created.map((t) => ({ id: t.id, date: t.date, title: t.title })) };
+    }
+    case 'add_farm_record': {
+      const kind = args.kind === 'harvest' || args.kind === 'sale' ? args.kind : 'cost';
+      const crop = String(args.crop ?? '').trim().slice(0, 40);
+      if (!crop) return { ok: false, error: 'crop is required' };
+      const amount = Number(args.amount_rwf);
+      const qty = Number(args.quantity_kg);
+      if (kind !== 'harvest' && !(amount > 0)) return { ok: false, error: 'amount_rwf is required' };
+      if (kind === 'harvest' && !(qty > 0)) return { ok: false, error: 'quantity_kg is required' };
+      const plot = await plotForCrop(crop, typeof args.plot_name === 'string' ? args.plot_name.slice(0, 40) : undefined);
+      const category = COST_CATEGORIES.includes(args.category as CostCategory) ? (args.category as CostCategory) : 'other';
+      const record = await addRecord({
+        plotId: plot.id,
+        date: isValidISODate(args.date) ? args.date : todayISO(),
+        kind,
+        category: kind === 'cost' ? category : undefined,
+        amount: amount > 0 ? Math.round(amount) : undefined,
+        quantityKg: qty > 0 ? qty : undefined,
+        note: typeof args.note === 'string' ? args.note.slice(0, 120) : undefined,
+      });
+      const what =
+        kind === 'harvest'
+          ? formatKg(qty)
+          : `${formatRwf(amount)}${qty > 0 ? ` · ${formatKg(qty)}` : ''}`;
+      actions.push({ kind: 'record_added', label: `${plot.name}: ${what}`, taskIds: [record.id] });
+      return { ok: true, plot: plot.name, record_id: record.id };
     }
     case 'remember_note': {
       const text = String(args.text ?? '').trim();
@@ -383,6 +438,7 @@ export async function runFarmAgent(params: {
     tasks: tools.getTasks(),
     alerts,
     notes: await loadNotes(),
+    diary: diaryContextForAi(await diaryStore.load()),
     mode: 'text',
     detail,
   });
