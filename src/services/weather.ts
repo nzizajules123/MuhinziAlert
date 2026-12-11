@@ -162,7 +162,8 @@ export async function fetchWeatherForDistrict(
     try {
       const cached = await AsyncStorage.getItem(`${WEATHER_CACHE_KEY}_${district}`);
       if (cached) {
-        return JSON.parse(cached) as WeatherData;
+        // Last forecast saved on the phone: shown as "Offline" with the time it was fetched
+        return { ...(JSON.parse(cached) as WeatherData), isLive: false };
       }
     } catch {
       // ignore cache errors

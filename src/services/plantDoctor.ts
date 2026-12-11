@@ -10,8 +10,9 @@ import { Platform } from 'react-native';
 import { getCropDisplayName } from '@/constants/i18n';
 import { backendJson } from '@/services/backend';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
-import { getDb, normalizeRwandaPhone } from '@/services/firebase';
+import { farmerIdOf, getDb } from '@/services/firebase';
 import { requestGemini } from '@/services/gemini';
+import { outbreakKey, weekId } from '@/services/weeks';
 import { FarmProfile, PlantDiagnosis, WeatherData } from '@/types/app';
 
 export interface PlantPhoto {
@@ -126,8 +127,11 @@ const DIAGNOSIS_SCHEMA = {
     },
     seekHelp: { type: 'STRING' },
     unclear: { type: 'BOOLEAN' },
+    problemKey: { type: 'STRING' },
+    progress: { type: 'STRING', enum: ['better', 'same', 'worse', 'unknown'] },
+    progressNote: { type: 'STRING' },
   },
-  required: ['plant', 'healthy', 'problem', 'kind', 'confidence', 'severity', 'summary', 'symptoms', 'causes', 'treatment', 'seekHelp'],
+  required: ['plant', 'healthy', 'problem', 'problemKey', 'kind', 'confidence', 'severity', 'summary', 'symptoms', 'causes', 'treatment', 'seekHelp'],
 };
 
 const strList = (v: unknown, max = 5) =>
@@ -156,6 +160,9 @@ function normalize(raw: Record<string, unknown>): PlantDiagnosis | null {
     },
     seekHelp: String(raw.seekHelp || '').trim(),
     unclear: Boolean(raw.unclear),
+    problemKey: String(raw.problemKey || '').trim().toLowerCase().slice(0, 60) || undefined,
+    progress: pick(raw.progress, ['better', 'same', 'worse', 'unknown'] as const, 'unknown'),
+    progressNote: String(raw.progressNote || '').trim() || undefined,
   };
 }
 
@@ -165,8 +172,10 @@ export async function diagnosePlant(params: {
   profile: FarmProfile;
   weather: WeatherData;
   note?: string;
+  /** Follow-up check: the earlier diagnosis of the same plant, to say if it is getting better */
+  previous?: { diagnosis: PlantDiagnosis; date: string };
 }): Promise<PlantDiagnosis | null> {
-  const { photo, profile, weather, note } = params;
+  const { photo, profile, weather, note, previous } = params;
   const telemetry = computeFarmTelemetry(profile.district, weather, profile.language);
   const languageName = profile.language === 'rw' ? 'Kinyarwanda' : profile.language === 'fr' ? 'French' : 'English';
   const crops = profile.crops.map((c) => getCropDisplayName(c, 'en')).join(', ');
@@ -182,7 +191,14 @@ export async function diagnosePlant(params: {
     `Be honest about uncertainty: if the photo is blurry, not a plant, or the cause is unclear, set unclear=true and confidence=low, and explain what photo to take instead. ` +
     `Give practical, affordable steps a Rwandan smallholder can do: what to do today, organic/cultural options, and chemical options ` +
     `with the active ingredient, a safety note (protective gear, follow the label, pre-harvest interval) and no exact brand claims. ` +
-    `Short, clear sentences. Write every text field in ${languageName}.`;
+    `Also set problemKey to the short common English name of the problem in lowercase (e.g. "fall armyworm", "bean anthracnose", "nitrogen deficiency"; "healthy" if healthy, "unknown" if unclear), always in English. ` +
+    (previous
+      ? `FOLLOW-UP CHECK: on ${previous.date} this same plant was diagnosed with "${previous.diagnosis.problem}" ` +
+        `(severity ${previous.diagnosis.severity}; symptoms: ${previous.diagnosis.symptoms.join('; ')}). ` +
+        `Compare the new photo with that: set progress to better, same or worse (unknown if you can't tell), ` +
+        `and progressNote to one or two sentences on what changed and what to do next. `
+      : 'Set progress to unknown and leave progressNote empty. ') +
+    `Short, clear sentences. Write every text field in ${languageName}, except problemKey.`;
 
   const payload = {
     system_instruction: { parts: [{ text: system }] },
@@ -230,10 +246,10 @@ export async function savePlantScan(params: {
   const db = getDb();
   if (!db) return null;
   const { profile, image, diagnosis, chatId } = params;
-  const phone = normalizeRwandaPhone(profile.phoneNumber || '');
   try {
+    const now = new Date();
     const ref = await addDoc(collection(db, 'plantScans'), {
-      farmerId: phone && phone.length >= 12 ? phone : profile.id,
+      farmerId: farmerIdOf(profile),
       district: profile.district,
       sector: profile.sector,
       crops: profile.crops,
@@ -244,6 +260,12 @@ export async function savePlantScan(params: {
       thumbUrl: image.thumbUrl,
       plant: diagnosis.plant,
       problem: diagnosis.problem,
+      // Groups reports from neighbours for disease alerts ("<district>|<week>")
+      problemKey: diagnosis.problemKey || diagnosis.problem.toLowerCase(),
+      weekId: weekId(now),
+      outbreakKey: outbreakKey(profile.district, now),
+      createdAtIso: now.toISOString(),
+      unclear: Boolean(diagnosis.unclear),
       kind: diagnosis.kind,
       healthy: diagnosis.healthy,
       confidence: diagnosis.confidence,
@@ -264,6 +286,11 @@ export function diagnosisToText(d: PlantDiagnosis, lang: FarmProfile['language']
     `${L('Plant', 'Igihingwa', 'Plante')}: ${d.plant}. ${L('Problem', 'Ikibazo', 'Problème')}: ${d.problem}.`,
     d.summary,
   ];
+  if (d.progress && d.progress !== 'unknown') {
+    const word =
+      d.progress === 'better' ? L('Getting better', 'Biragenda bikira', "En voie d'amélioration") : d.progress === 'worse' ? L('Getting worse', 'Birarushaho kuba bibi', "S'aggrave") : L('No change yet', 'Nta cyahindutse', 'Pas de changement');
+    lines.splice(1, 0, `${L('Since the last check', 'Kuva ubushize', 'Depuis le dernier contrôle')}: ${word}. ${d.progressNote ?? ''}`.trim());
+  }
   if (d.treatment.now.length) lines.push(`${L('Do today', 'Kora uyu munsi', "Aujourd'hui")}: ${d.treatment.now.join('; ')}.`);
   if (d.treatment.organic.length) lines.push(`${L('Organic', 'Bitarimo imiti', 'Bio')}: ${d.treatment.organic.join('; ')}.`);
   if (d.treatment.chemical.length) lines.push(`${L('Chemical', 'Imiti', 'Chimique')}: ${d.treatment.chemical.join('; ')}.`);

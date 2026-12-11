@@ -103,7 +103,7 @@ export async function scheduleTaskReminder(
             `Byateganyijwe ${formatDayLabel(task.date, lang)}${task.time ? ` saa ${task.time}` : ''}. Kanda urebe kalendari y'umurima.`,
             `Prévu ${formatDayLabel(task.date, lang)}${task.time ? ` à ${task.time}` : ''}. Touchez pour ouvrir le calendrier.`
           ),
-        data: { url: '/calendar', taskId: task.id },
+        data: { url: task.link ?? '/calendar', taskId: task.id },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,

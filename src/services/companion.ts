@@ -16,6 +16,8 @@ export interface CompanionContext {
   tasks: FarmTask[];
   alerts: AlertItem[];
   notes: FarmerNote[];
+  /** Short summary of the farm diary (plots, money, harvests) */
+  diary?: string;
   /** Earlier chat turns (oldest first) */
   recent?: ChatMessage[];
   mode: 'voice' | 'text';
@@ -23,7 +25,7 @@ export interface CompanionContext {
 }
 
 export function buildCompanionPrompt(ctx: CompanionContext): string {
-  const { profile, weather, tasks, alerts, notes, recent = [], mode, detail = 'short' } = ctx;
+  const { profile, weather, tasks, alerts, notes, diary, recent = [], mode, detail = 'short' } = ctx;
   const today = todayISO();
   const now = new Date();
   const weekday = parseISODate(today).toLocaleDateString('en-US', { weekday: 'long' });
@@ -59,6 +61,7 @@ export function buildCompanionPrompt(ctx: CompanionContext): string {
     'Pick dates that suit the forecast: no fertilizer or spraying before heavy rain, plant when the soil is moist, weed on dry days. If heavy rain threatens an open task, suggest moving it.',
     'If a task is due today or a weather alert is active, mention it warmly when it fits, with one or two practical ideas.',
     'You remember things long-term: when the farmer mentions a problem, plan, goal, purchase or decision (for example yellow leaves on beans, buying seed, a loan, harvest plans), save it with remember_note; remove it with forget_note when it is solved or done. Follow up on open notes naturally ("did the yellow leaves get better?").',
+    'The farmer keeps a farm diary of plots, money spent, harvests and sales. Use it to give specific advice (costs, yields, profit, what to change next season). When they tell you they spent money, harvested or sold something, save it with add_farm_record.',
     'If you are not sure about something (like a disease from a description), say so kindly and suggest how to check or who to ask (an agronomist or the local extension officer).',
   ].join(' ');
 
@@ -67,6 +70,7 @@ export function buildCompanionPrompt(ctx: CompanionContext): string {
     `It is ${weekday} ${today}, ${time}. Upcoming dates: ${upcomingDays}.`,
     `FARM CALENDAR (open tasks, use these ids): ${openTasks || 'none'}.`,
     `ACTIVE ALERTS: ${alertText || 'none'}.`,
+    diary || 'FARM DIARY: empty so far.',
   ].join(' ');
 
   const memory =

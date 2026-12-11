@@ -11,6 +11,10 @@
  *   POST /sms/subscribe    -> welcome SMS when a farmer turns SMS on in the app
  *   POST /sms/alerts/run   -> (admin) run the heavy-rain SMS check now
  *   POST /sms/send         -> (admin) free-form SMS
+ *   GET  /outbreaks        -> diseases reported by neighbours (counts only)
+ *   GET  /market/prices    -> crop market prices near the farmer (WFP data)
+ *   POST /sms/tips/run     -> (admin) send this week's SMS tips now
+ *   GET  /sms/tips/preview -> (admin) the weekly SMS one farmer would get
  *
  * Server env: GEMINI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, APP_API_KEY, ADMIN_API_KEY,
  * AFRICASTALKING_API_KEY, AFRICASTALKING_USERNAME, EXPO_PUBLIC_FIREBASE_*, SMS_ALERT_INTERVAL_HOURS
@@ -32,6 +36,9 @@ const aiProxy = require('./aiProxy');
 const { checkAdmin, checkAppKey, rateLimit } = require('./security');
 const { runRainAlerts, startRainAlertSchedule, subscribe } = require('./smsAlerts');
 const imageUpload = require('./imageUpload');
+const { getOutbreaks } = require('./outbreaks');
+const marketPrices = require('./marketPrices');
+const { composeTips, runWeeklyTips, startWeeklyTipsSchedule } = require('./weeklyTips');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -66,6 +73,7 @@ function createFirestoreAdapter() {
         [...memoryStore.entries()]
           .filter(([k, v]) => k.startsWith('farmers/') && v.smsEnabled)
           .map(([k, v]) => ({ id: k.slice(8), ...v })),
+      listPlantScans: async () => [],
       collection: (colName) => ({
         doc: (id) => ({
           get: async () => {
@@ -97,6 +105,11 @@ function createFirestoreAdapter() {
   return {
     listSmsFarmers: async () => {
       const snap = await getDocs(query(collection(firestore, 'farmers'), where('smsEnabled', '==', true)));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
+    /** Plant-doctor scans whose outbreakKey ("district|week") is one of `keys` (max 30). */
+    listPlantScans: async (keys) => {
+      const snap = await getDocs(query(collection(firestore, 'plantScans'), where('outbreakKey', 'in', keys.slice(0, 30))));
       return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     },
     collection: (colName) => ({
@@ -155,6 +168,7 @@ async function readJson(req) {
 
 const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
+  const params = new URL(req.url || '/', 'http://localhost').searchParams;
 
   // CORS (the Expo web build calls this API from the browser)
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -217,6 +231,58 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error('[images]', err);
       return sendJson(res, 500, { error: 'upload failed' });
+    }
+  }
+
+  // ---------- Disease reports from neighbours (aggregated, no personal data) ----------
+  if (req.method === 'GET' && url === '/outbreaks') {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!rateLimit(req, 'outbreaks', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const result = await getOutbreaks(db, {
+        district: String(params.get('district') || '').slice(0, 40),
+        sector: String(params.get('sector') || '').slice(0, 40),
+        farmerId: String(params.get('farmer') || '').slice(0, 60),
+      });
+      return sendJson(res, 200, result);
+    } catch (err) {
+      console.error('[outbreaks]', err);
+      return sendJson(res, 500, { error: 'outbreaks failed' });
+    }
+  }
+
+  // ---------- Crop market prices ----------
+  if (req.method === 'GET' && url === '/market/prices') {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!rateLimit(req, 'market', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const crops = String(params.get('crops') || '').split(',').map((c) => c.trim()).filter(Boolean).slice(0, 10);
+      return sendJson(res, 200, await marketPrices.getPrices({ district: String(params.get('district') || '').slice(0, 40), crops }));
+    } catch (err) {
+      console.error('[market]', err);
+      return sendJson(res, 503, { error: 'prices unavailable' });
+    }
+  }
+
+  // ---------- Weekly SMS tips (admin) ----------
+  if (req.method === 'POST' && url === '/sms/tips/run') {
+    if (!checkAdmin(req)) return sendJson(res, 401, { error: 'admin key required' });
+    try {
+      return sendJson(res, 200, await runWeeklyTips(db, { force: params.get('force') === '1' }));
+    } catch (err) {
+      return sendJson(res, 500, { error: String(err) });
+    }
+  }
+  if (req.method === 'GET' && url === '/sms/tips/preview') {
+    if (!checkAdmin(req)) return sendJson(res, 401, { error: 'admin key required' });
+    try {
+      const phone = String(params.get('phone') || '');
+      const snap = await db.collection('farmers').doc(phone).get();
+      if (!snap.exists) return sendJson(res, 404, { error: 'farmer not found' });
+      const message = await composeTips(db, { id: phone, ...snap.data() });
+      return sendJson(res, 200, { message, length: message.length });
+    } catch (err) {
+      return sendJson(res, 500, { error: String(err) });
     }
   }
 
@@ -319,4 +385,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`   • Send SMS Endpoint : POST http://localhost:${PORT}/sms/send`);
   console.log(`   • Health Check      : GET  http://localhost:${PORT}/health\n`);
   startRainAlertSchedule(db);
+  startWeeklyTipsSchedule(db);
 });

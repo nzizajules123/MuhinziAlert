@@ -6,7 +6,7 @@ import {
   Smartphone,
   TriangleAlert,
 } from 'lucide-react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   RefreshControl,
@@ -33,6 +33,7 @@ import {
 import { Radius, Shadows, Spacing, Type } from '@/constants/colors';
 import { t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { tt } from '@/constants/toolsText';
 import { AlertSeverity } from '@/types/app';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 
@@ -68,6 +69,7 @@ export default function AlertsScreen() {
   } = useApp();
   const dict = t(profile.language);
   const TONE = useToneColors();
+  const router = useRouter();
 
   // Opening this tab marks alerts as read, which lowers the app-icon badge.
   useFocusEffect(
@@ -172,6 +174,11 @@ export default function AlertsScreen() {
                     </View>
                   </View>
                   <Text style={styles.alertMessage}>{item.message}</Text>
+                  {!!item.link && (
+                    <ScalePressable onPress={() => router.push(item.link as never)} accessibilityRole="button">
+                      <Text style={styles.alertLink}>{tt(profile.language).seeDetails} →</Text>
+                    </ScalePressable>
+                  )}
                 </View>
               </Card>
             );
@@ -317,6 +324,11 @@ const useStyles = makeStyles((Colors) =>
     ...Type.body,
     fontSize: 14,
     color: Colors.textSecondary,
+  },
+  alertLink: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.primary,
   },
 
   smsCard: {

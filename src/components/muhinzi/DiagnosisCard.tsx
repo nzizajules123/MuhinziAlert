@@ -1,5 +1,9 @@
 import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
   Bug,
+  UserRound,
   FlaskConical,
   Leaf,
   Search,
@@ -9,9 +13,10 @@ import {
   Zap,
 } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/constants/i18n';
+import { tt } from '@/constants/toolsText';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 import { LanguageCode, PlantDiagnosis } from '@/types/app';
 
@@ -51,10 +56,31 @@ function Section({
 }
 
 /** Clear, colour-coded plant-doctor result shown inside the AI chat. */
-export function DiagnosisCard({ diagnosis: d, lang }: { diagnosis: PlantDiagnosis; lang: LanguageCode }) {
+export function DiagnosisCard({
+  diagnosis: d,
+  lang,
+  onAskExpert,
+}: {
+  diagnosis: PlantDiagnosis;
+  lang: LanguageCode;
+  /** Shown as a button when the result is unsure, serious or getting worse */
+  onAskExpert?: () => void;
+}) {
   const Colors = useColors();
   const styles = useStyles();
   const dict = t(lang);
+  const text = tt(lang);
+  const progress = d.progress && d.progress !== 'unknown' ? d.progress : d.progressNote ? 'unknown' : null;
+  const progressTone =
+    progress === 'better'
+      ? { fg: Colors.success, bg: Colors.successSoft, Icon: ArrowUpRight, label: text.progressBetter }
+      : progress === 'worse'
+        ? { fg: Colors.danger, bg: Colors.dangerSoft, Icon: ArrowDownRight, label: text.progressWorse }
+        : progress === 'same'
+          ? { fg: Colors.warning, bg: Colors.warningSoft, Icon: ArrowRight, label: text.progressSame }
+          : { fg: Colors.textSecondary, bg: Colors.pillBg, Icon: ArrowRight, label: text.progressUnknown };
+  const needsExpert =
+    !!onAskExpert && (d.unclear || d.confidence === 'low' || (!d.healthy && d.severity === 'high') || d.progress === 'worse');
 
   const levelLabel = (l: Level) => (l === 'high' ? dict.levelHigh : l === 'medium' ? dict.levelMedium : dict.levelLow);
   const tone = d.unclear
@@ -95,6 +121,16 @@ export function DiagnosisCard({ diagnosis: d, lang }: { diagnosis: PlantDiagnosi
           </View>
         )}
       </View>
+
+      {progress && (
+        <View style={[styles.progress, { backgroundColor: progressTone.bg }]}>
+          <progressTone.Icon size={18} color={progressTone.fg} strokeWidth={2.6} />
+          <View style={styles.flex}>
+            <Text style={[styles.progressLabel, { color: progressTone.fg }]}>{progressTone.label}</Text>
+            {!!d.progressNote && <Text style={styles.progressNote}>{d.progressNote}</Text>}
+          </View>
+        </View>
+      )}
 
       <Text style={styles.summary}>{d.summary}</Text>
 
@@ -146,6 +182,19 @@ export function DiagnosisCard({ diagnosis: d, lang }: { diagnosis: PlantDiagnosi
         </View>
       )}
 
+      {needsExpert && (
+        <Pressable
+          onPress={onAskExpert}
+          style={({ pressed }) => [styles.expertBtn, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button">
+          <UserRound size={17} color={Colors.textWhite} strokeWidth={2.4} />
+          <View style={styles.flex}>
+            <Text style={styles.expertTitle}>{text.toolExpert}</Text>
+            <Text style={styles.expertSub}>{text.askExpertWhy}</Text>
+          </View>
+        </Pressable>
+      )}
+
       <Text style={styles.disclaimer}>{dict.dxDisclaimer}</Text>
     </View>
   );
@@ -155,6 +204,19 @@ const useStyles = makeStyles((Colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     card: { gap: 10 },
+    progress: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 12, padding: 12 },
+    progressLabel: { fontSize: 15, fontWeight: '800' },
+    progressNote: { fontSize: 13, lineHeight: 18, color: Colors.textPrimary, marginTop: 2 },
+    expertBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      borderRadius: 14,
+      padding: 12,
+      backgroundColor: Colors.primary,
+    },
+    expertTitle: { fontSize: 14, fontWeight: '800', color: Colors.textWhite },
+    expertSub: { fontSize: 12, color: Colors.textOnDarkMuted, marginTop: 1 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, padding: 12 },
     headerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     plant: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },

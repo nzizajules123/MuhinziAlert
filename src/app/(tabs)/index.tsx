@@ -36,6 +36,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AiFab } from '@/components/muhinzi/AiFab';
 import { AiNotchWidget } from '@/components/muhinzi/AiNotchWidget';
+import { FarmToolsSection } from '@/components/muhinzi/FarmToolsSection';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
 import {
   Card,
@@ -325,6 +326,8 @@ export default function HomeDashboardScreen() {
             </ScalePressable>
           ))}
         </View>
+
+        <FarmToolsSection />
 
         {/* Farm insights */}
         <SectionHeader title={dict.farmInsights} meta={telemetry.seasonName} />

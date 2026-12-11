@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Camera,
   CalendarCheck,
@@ -15,7 +15,9 @@ import {
   Leaf,
   Lightbulb,
   Mic,
+  NotebookPen,
   Send,
+  X,
   ShieldAlert,
   Sparkles,
   SquarePen,
@@ -43,17 +45,17 @@ import { DiagnosisCard } from '@/components/muhinzi/DiagnosisCard';
 import { LiveVoiceChatModal } from '@/components/muhinzi/LiveVoiceChatModal';
 import { TopHeader } from '@/components/muhinzi/TopHeader';
 import { getCropDisplayName, t } from '@/constants/i18n';
+import { fill, tt } from '@/constants/toolsText';
 import { useApp } from '@/context/AppContext';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
-import { runFarmAgent } from '@/services/farmAgent';
+import { answerPhoto, answerQuestion, ChatContext } from '@/services/chatPipeline';
+import { useOnline } from '@/services/connectivity';
+import { setExpertCase } from '@/services/expert';
+import { formatDayLabel } from '@/services/farmTasks';
+import { FollowUp, followUpStore } from '@/services/followUps';
 import { buildMeteoExplanation, getClimateSmartIdeas } from '@/services/gemini';
-import {
-  diagnosePlant,
-  diagnosisToText,
-  pickPlantPhoto,
-  savePlantScan,
-  uploadPlantPhoto,
-} from '@/services/plantDoctor';
+import { enqueue, onQueueResult } from '@/services/offlineQueue';
+import { pickPlantPhoto } from '@/services/plantDoctor';
 import {
   chatTitle,
   deleteSession,
@@ -63,7 +65,7 @@ import {
   saveActiveChatId,
   saveSession,
 } from '@/services/storage';
-import { AgentAction, ChatMessage, ChatSession } from '@/types/app';
+import { AgentAction, ChatMessage, ChatSession, PlantDiagnosis } from '@/types/app';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 
 type ExtendedChatMessage = ChatMessage;
@@ -90,7 +92,19 @@ export default function AdvisorScreen() {
     updateTask,
   } = useApp();
   const dict = t(profile.language);
+  const text = tt(profile.language);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const params = useLocalSearchParams<{ followup?: string; photo?: string }>();
+  const online = useOnline();
+  /** Set when the farmer came to take the follow-up photo of a sick plant */
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
+  const chatCtx: ChatContext = {
+    profile,
+    weather,
+    alerts,
+    detail: settings.aiDetail,
+    tools: { getTasks, addTasks, toggleTaskDone, deleteTask, updateTask },
+  };
 
   const telemetry = useMemo(
     () => computeFarmTelemetry(profile.district, weather, profile.language),
@@ -132,15 +146,25 @@ export default function AdvisorScreen() {
   const [brokenPhotos, setBrokenPhotos] = useState<Record<string, boolean>>({});
 
   const refreshSessions = () => loadSessions().then(setSessions);
+  const chatIdRef = useRef(chatId);
+  const startParams = useRef(params);
+  useEffect(() => {
+    chatIdRef.current = chatId;
+  }, [chatId]);
 
-  // Reopen the chat the farmer was last in.
+  // Reopen the chat the farmer was last in. Opened from a follow-up reminder (?followup=id):
+  // reopen that plant's chat and ask for the new photo. Opened with ?photo=1: go to the photo choice.
   useEffect(() => {
     let active = true;
     (async () => {
-      const [all, activeId] = await Promise.all([loadSessions(), loadActiveChatId()]);
+      const { followup, photo } = startParams.current;
+      const [all, activeId, followUpList] = await Promise.all([loadSessions(), loadActiveChatId(), followUpStore.load()]);
       if (!active) return;
       setSessions(all);
-      const last = all.find((s) => s.id === activeId);
+      const fu = followup ? followUpList.find((f) => f.id === followup) : undefined;
+      if (fu) setFollowUp(fu.status === 'open' ? fu : null);
+      if (fu || photo) setPhotoSheetOpen(true);
+      const last = all.find((s) => s.id === (fu?.chatId ?? activeId));
       if (last) {
         setChatId(last.id);
         chatCreatedAt.current = last.createdAt;
@@ -191,6 +215,31 @@ export default function AdvisorScreen() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
   };
 
+  // Answers to messages sent while offline arrive here when this chat is open.
+  useEffect(
+    () =>
+      onQueueResult((r) => {
+        if (r.chatId !== chatIdRef.current) return false;
+        setMessages((prev) => [
+          ...prev.map((m) => (m.id === r.userMessageId ? { ...m, ...r.userPatch } : m)),
+          ...r.replies,
+        ]);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+        return true;
+      }),
+    []
+  );
+
+  const askExpert = (diagnosis: PlantDiagnosis, replyId: string) => {
+    const idx = messages.findIndex((m) => m.id === replyId);
+    const photoMsg = messages
+      .slice(0, idx < 0 ? messages.length : idx)
+      .reverse()
+      .find((m) => m.role === 'user' && m.imageUrl);
+    setExpertCase({ diagnosis, imageUrl: photoMsg?.imageUrl });
+    router.push('/expert');
+  };
+
   const removeSession = async (session: ChatSession) => {
     await deleteSession(session.id);
     if (session.id === chatId) startNewChat();
@@ -230,36 +279,26 @@ export default function AdvisorScreen() {
       role: 'user',
       text: prompt,
       timestamp: 'Now',
+      ...(online ? {} : { pending: true }),
     };
 
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     setInput('');
-    setLoading(true);
-
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
 
+    // No internet: keep it and answer automatically once the phone is back online
+    if (!online) {
+      await enqueue({ chatId, kind: 'question', userMessage: userMsg });
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await runFarmAgent({
-        question: prompt,
-        profile,
-        weather,
-        history: messages.filter((m) => !m.id.startsWith('init')),
-        alerts,
-        detail: settings.aiDetail,
-        tools: { getTasks, addTasks, toggleTaskDone, deleteTask, updateTask },
-      });
-      const aiMsg: ExtendedChatMessage = {
-        id: msgId('a'),
-        role: 'assistant',
-        text: res.text,
-        timestamp: 'Now',
-        live: res.poweredByGemini,
-        actions: res.actions,
-      };
+      const aiMsg = await answerQuestion(prompt, messages, chatCtx);
       setMessages((prev) => [...prev, aiMsg]);
       if (settings.aiAutoSpeak && !isSpeaking) {
-        speakText(res.text);
+        speakText(aiMsg.text);
       }
     } finally {
       setLoading(false);
@@ -287,39 +326,47 @@ export default function AdvisorScreen() {
 
     const note = input.trim();
     setInput('');
-    const userMsgId = msgId('u');
-    setMessages((prev) => [
-      ...prev,
-      { id: userMsgId, role: 'user', text: note || dict.plantPhotoSent, timestamp: 'Now', imageUri: photo.uri },
-    ]);
-    setLoading(true);
-    setScanning(true);
+    const activeFollowUp = followUp;
+    setFollowUp(null);
+    const userMsg: ExtendedChatMessage = {
+      id: msgId('u'),
+      role: 'user',
+      text: note || dict.plantPhotoSent,
+      timestamp: 'Now',
+      imageUri: photo.uri,
+      ...(online ? {} : { pending: true }),
+    };
+    setMessages((prev) => [...prev, userMsg]);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
 
+    // No internet: the photo waits on the phone and is checked once back online
+    if (!online) {
+      await enqueue({ chatId, kind: 'photo', userMessage: userMsg, photo, note, followUpId: activeFollowUp?.id });
+      return;
+    }
+
+    setLoading(true);
+    setScanning(true);
     try {
-      // Upload and diagnose at the same time
-      const [uploaded, diagnosis] = await Promise.all([
-        uploadPlantPhoto(photo).catch(() => null),
-        diagnosePlant({ photo, profile, weather, note }),
-      ]);
-
-      if (uploaded) {
+      // Upload + diagnosis at the same time; plans a follow-up photo when the plant is sick
+      const answer = await answerPhoto({ photo, note, chatId, ctx: chatCtx, followUp: activeFollowUp });
+      if (answer.imageUrl) {
         // Keep the hosted copy so the photo still shows after the phone clears its cache
-        setMessages((prev) => prev.map((m) => (m.id === userMsgId ? { ...m, imageUrl: uploaded.displayUrl } : m)));
+        setMessages((prev) => prev.map((m) => (m.id === userMsg.id ? { ...m, imageUrl: answer.imageUrl } : m)));
       }
-
-      if (!diagnosis) {
-        setMessages((prev) => [...prev, { id: msgId('a'), role: 'assistant', text: dict.plantDiagFailed, timestamp: 'Now' }]);
-        return;
-      }
-
-      const text = diagnosisToText(diagnosis, profile.language);
-      setMessages((prev) => [
-        ...prev,
-        { id: msgId('a'), role: 'assistant', text, timestamp: 'Now', live: true, diagnosis },
-      ]);
-      if (uploaded) savePlantScan({ profile, image: uploaded, diagnosis, chatId });
-      if (settings.aiAutoSpeak && !isSpeaking) speakText(`${diagnosis.problem}. ${diagnosis.summary}`);
+      const extra: ExtendedChatMessage[] = answer.followUp
+        ? [
+            {
+              id: msgId('a'),
+              role: 'assistant',
+              text: fill(text.followUpPlanned, { date: formatDayLabel(answer.followUp.dueDate, profile.language) }),
+              timestamp: 'Now',
+            },
+          ]
+        : [];
+      setMessages((prev) => [...prev, answer.reply, ...extra]);
+      const d = answer.diagnosis;
+      if (d && settings.aiAutoSpeak && !isSpeaking) speakText(`${d.problem}. ${d.summary}`);
     } finally {
       setLoading(false);
       setScanning(false);
@@ -333,13 +380,17 @@ export default function AdvisorScreen() {
         ? dict.actionPlanned.replace('{n}', action.label)
         : action.label;
     const kindLabel =
-      action.kind === 'task_completed'
-        ? dict.actionDone
-        : action.kind === 'task_deleted'
-          ? dict.actionRemoved
-          : dict.actionAdded;
+      action.kind === 'record_added'
+        ? text.recordAdded
+        : action.kind === 'task_completed'
+          ? dict.actionDone
+          : action.kind === 'task_deleted'
+            ? dict.actionRemoved
+            : dict.actionAdded;
     const Icon =
-      action.kind === 'task_completed'
+      action.kind === 'record_added'
+        ? NotebookPen
+        : action.kind === 'task_completed'
         ? CheckCircle2
         : action.kind === 'task_deleted'
           ? Trash2
@@ -594,6 +645,7 @@ export default function AdvisorScreen() {
                         />
                       ))}
                     <Text style={styles.userBubbleText}>{msg.text}</Text>
+                    {msg.pending && <Text style={styles.pendingText}>⏳ {text.pendingSend}</Text>}
                   </View>
                 );
               }
@@ -619,19 +671,32 @@ export default function AdvisorScreen() {
                     </Pressable>
                   </View>
                   {msg.diagnosis ? (
-                    <DiagnosisCard diagnosis={msg.diagnosis} lang={profile.language} />
+                    <DiagnosisCard
+                      diagnosis={msg.diagnosis}
+                      lang={profile.language}
+                      onAskExpert={() => msg.diagnosis && askExpert(msg.diagnosis, msg.id)}
+                    />
                   ) : (
                     <Text style={styles.aiBubbleText}>{msg.text}</Text>
                   )}
                   {msg.actions && msg.actions.length > 0 && (
                     <View style={styles.actionList}>
                       {msg.actions.map(renderAction)}
-                      <Pressable
-                        onPress={() => router.push('/(tabs)/calendar')}
-                        style={({ pressed }) => [styles.openCalendarBtn, pressed && styles.pressed]}>
-                        <CalendarCheck size={15} color={Colors.textWhite} strokeWidth={2.4} />
-                        <Text style={styles.openCalendarText}>{dict.openCalendar}</Text>
-                      </Pressable>
+                      {msg.actions.every((a) => a.kind === 'record_added') ? (
+                        <Pressable
+                          onPress={() => router.push('/diary')}
+                          style={({ pressed }) => [styles.openCalendarBtn, pressed && styles.pressed]}>
+                          <NotebookPen size={15} color={Colors.textWhite} strokeWidth={2.4} />
+                          <Text style={styles.openCalendarText}>{text.toolDiary}</Text>
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          onPress={() => router.push('/(tabs)/calendar')}
+                          style={({ pressed }) => [styles.openCalendarBtn, pressed && styles.pressed]}>
+                          <CalendarCheck size={15} color={Colors.textWhite} strokeWidth={2.4} />
+                          <Text style={styles.openCalendarText}>{dict.openCalendar}</Text>
+                        </Pressable>
+                      )}
                     </View>
                   )}
                 </View>
@@ -662,6 +727,19 @@ export default function AdvisorScreen() {
             </View>
           </View>
         </ScrollView>
+
+        {/* Follow-up photo of a sick plant */}
+        {followUp && (
+          <View style={styles.followBanner}>
+            <Camera size={18} color={Colors.success} strokeWidth={2.3} />
+            <Pressable style={styles.flex} onPress={() => setPhotoSheetOpen(true)} accessibilityRole="button">
+              <Text style={styles.followBannerText}>{fill(text.followUpBanner, { plant: followUp.plant })}</Text>
+            </Pressable>
+            <Pressable onPress={() => setFollowUp(null)} hitSlop={10} accessibilityLabel={text.cancel}>
+              <X size={18} color={Colors.textSecondary} />
+            </Pressable>
+          </View>
+        )}
 
         {/* Bottom Composer */}
         <View style={styles.composerBar}>
@@ -734,6 +812,30 @@ export default function AdvisorScreen() {
 
 const useStyles = makeStyles((Colors) =>
   StyleSheet.create({
+  pendingText: {
+    color: Colors.textOnDarkMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  followBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 12,
+    marginBottom: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: Colors.successSoft,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+  },
+  followBannerText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
   userPhotoBubble: {
     padding: 6,
     gap: 6,

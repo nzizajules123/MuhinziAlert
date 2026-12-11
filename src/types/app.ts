@@ -16,6 +16,8 @@ export interface FarmProfile {
   phoneNumber: string;
   smsEnabled: boolean;
   source: 'mobile' | 'ussd';
+  /** Monday SMS with the week's rain, a crop tip and nearby disease reports (default on) */
+  weeklyTips?: boolean;
   onboardingCompleted: boolean;
   updatedAt: string;
 }
@@ -57,6 +59,8 @@ export interface AlertItem {
   district: string;
   rainMm?: number;
   createdAt: string;
+  /** Screen to open for details (e.g. '/outbreaks') */
+  link?: string;
 }
 
 export interface ChatMessage {
@@ -71,6 +75,8 @@ export interface ChatMessage {
   imageUrl?: string;
   /** AI plant-doctor result attached to an assistant message */
   diagnosis?: PlantDiagnosis;
+  /** Sent while offline: waiting to go out when the phone is back online */
+  pending?: boolean;
 }
 
 export interface CropTimelineStep {
@@ -113,6 +119,8 @@ export interface FarmTask {
   source: 'user' | 'ai';
   notificationId?: string;
   createdAt: string;
+  /** Screen the reminder opens (default: the calendar) */
+  link?: string;
 }
 
 export interface AppSettings {
@@ -126,7 +134,7 @@ export interface AppSettings {
   theme: 'system' | 'light' | 'dark';
 }
 
-export type AgentActionKind = 'task_added' | 'task_completed' | 'task_deleted' | 'plan_created';
+export type AgentActionKind = 'task_added' | 'task_completed' | 'task_deleted' | 'plan_created' | 'record_added';
 
 export interface AgentAction {
   kind: AgentActionKind;
@@ -161,6 +169,11 @@ export interface PlantDiagnosis {
   seekHelp: string;
   /** Set when the photo was not a plant or was unclear */
   unclear?: boolean;
+  /** Short English name used to group reports from different farmers (e.g. "fall armyworm") */
+  problemKey?: string;
+  /** Follow-up photo: is the plant getting better since the last check? */
+  progress?: 'better' | 'same' | 'worse' | 'unknown';
+  progressNote?: string;
 }
 
 /** One saved AI conversation (the farmer can start new chats and reopen old ones). */

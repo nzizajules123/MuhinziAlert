@@ -1126,6 +1126,16 @@ export function t(lang: LanguageCode): TranslationDict {
   return translations[lang] ?? translations.en;
 }
 
+/** Crops used by the market prices and input calculator besides the four preset ones. */
+const EXTRA_CROP_NAMES: Record<string, Record<LanguageCode, string>> = {
+  sorghum: { en: 'Sorghum', rw: 'Amasaka', fr: 'Sorgho' },
+  rice: { en: 'Rice', rw: 'Umuceri', fr: 'Riz' },
+  soybean: { en: 'Soybean', rw: 'Soya', fr: 'Soja' },
+  wheat: { en: 'Wheat', rw: 'Ingano', fr: 'Blé' },
+  bananas: { en: 'Bananas', rw: 'Ibitoki', fr: 'Bananes' },
+  cabbage: { en: 'Cabbage', rw: 'Amashu', fr: 'Chou' },
+};
+
 export function getCropDisplayName(
   cropId: string,
   lang: LanguageCode,
@@ -1136,6 +1146,8 @@ export function getCropDisplayName(
   if (cropId in map) {
     return map[cropId as PresetCropId];
   }
+  const extra = EXTRA_CROP_NAMES[cropId.toLowerCase()];
+  if (extra) return extra[lang] ?? extra.en;
   return cropId
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (ch) => ch.toUpperCase());

@@ -6,6 +6,13 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["expo", "start", "--web", "--port", "8081", "--clear"],
       "port": 8081
+    },
+    {
+      "name": "expo-web-local-backend",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--web", "--port", "8082", "--clear"],
+      "env": { "EXPO_PUBLIC_BACKEND_URL": "http://localhost:4100" },
+      "port": 8082
     }
   ]
 }

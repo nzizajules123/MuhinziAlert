@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { OfflineQueueRunner } from '@/components/muhinzi/OfflineQueueRunner';
 import { WeatherNotificationCard } from '@/components/muhinzi/WeatherNotificationCard';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { ThemeProvider, useColors, useIsDark } from '@/context/ThemeContext';
@@ -70,8 +71,15 @@ function ThemedStack() {
         <Stack.Screen name="farm-setup" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="advisor" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="diary" />
+        <Stack.Screen name="plot/[id]" />
+        <Stack.Screen name="market" />
+        <Stack.Screen name="calculator" />
+        <Stack.Screen name="outbreaks" />
+        <Stack.Screen name="expert" />
       </Stack>
       <WeatherNotificationCard />
+      <OfflineQueueRunner />
     </>
   );
 }

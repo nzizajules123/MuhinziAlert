@@ -11,6 +11,7 @@ import {
   CloudCog,
   Info,
   Leaf,
+  Lightbulb,
   MapPin,
   MessageSquareText,
   Moon,
@@ -31,6 +32,7 @@ import { TopHeader } from '@/components/muhinzi/TopHeader';
 import { Card, IconBadge, Pill, ScalePressable, Tone } from '@/components/ui/primitives';
 import { Radius, Spacing } from '@/constants/colors';
 import { getCropDisplayName, t } from '@/constants/i18n';
+import { tt } from '@/constants/toolsText';
 import { useApp } from '@/context/AppContext';
 import { isBackgroundSyncAvailable } from '@/services/backgroundSync';
 import { BackendStatus, getBackendStatus } from '@/services/backend';
@@ -408,8 +410,20 @@ export default function SettingsScreen() {
             title={dict.receiveWeeklySms}
             subtitle={profile.phoneNumber || dict.getFreeRainTexts}
             right={<Toggle value={profile.smsEnabled} onChange={(v) => updateProfile({ smsEnabled: v })} />}
-            last
+            last={!profile.smsEnabled}
           />
+          {profile.smsEnabled && (
+            <Row
+              icon={<Lightbulb size={18} color={Colors.warning} strokeWidth={2.2} />}
+              tone="warn"
+              title={tt(profile.language).weeklyTipsLabel}
+              subtitle={tt(profile.language).weeklyTipsDesc}
+              right={
+                <Toggle value={profile.weeklyTips !== false} onChange={(v) => updateProfile({ weeklyTips: v })} />
+              }
+              last
+            />
+          )}
         </Card>
 
         {/* Data */}

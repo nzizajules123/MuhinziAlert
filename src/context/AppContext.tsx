@@ -11,6 +11,8 @@ import {
   saveFarmerToFirebase,
 } from '@/services/firebase';
 import { buildForecastAlerts } from '@/services/forecastAlerts';
+import { resetToolData } from '@/services/toolData';
+import { fetchOutbreaks, OutbreakReport, outbreakAlerts } from '@/services/outbreaks';
 import {
   cancelDailyBriefing,
   cancelNotification,
@@ -73,6 +75,8 @@ interface AppContextValue {
   weather: WeatherData;
   isLoadingWeather: boolean;
   alerts: AlertItem[];
+  /** Diseases reported by neighbours in the farmer's district (last 3 weeks) */
+  outbreaks: OutbreakReport | null;
   activeNotification: AlertItem | null;
   dismissNotification: () => void;
   showWeatherNotification: () => void;
@@ -128,6 +132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [outbreaks, setOutbreaks] = useState<OutbreakReport | null>(null);
   const [activeNotification, setActiveNotification] = useState<AlertItem | null>(null);
   const [notchVisible, setNotchVisible] = useState(false);
   const [notchExpanded, setNotchExpanded] = useState(false);
@@ -194,9 +199,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       setWeather(nextWeather);
 
-      const remoteAlerts = await fetchFirebaseAlerts(profile.district);
+      const [remoteAlerts, outbreak] = await Promise.all([
+        fetchFirebaseAlerts(profile.district),
+        fetchOutbreaks({ ...profileRef.current, district: profile.district, sector: profile.sector }).catch(() => ({
+          report: null,
+        })),
+      ]);
+      setOutbreaks(outbreak.report);
       const localAlerts = buildForecastAlerts(nextWeather, profile.language, profile.district);
-      const nextAlerts = [...remoteAlerts, ...localAlerts];
+      const nextAlerts = [...remoteAlerts, ...outbreakAlerts(outbreak.report, profile.language), ...localAlerts];
       setAlerts(nextAlerts);
 
       // App is open: surface a brand-new danger alert in-app and mark everything as
@@ -447,6 +458,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await cancelDailyBriefing();
     await setBackgroundSyncEnabled(false);
     await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
+    await resetToolData();
     commitTasks([]);
     settingsRef.current = DEFAULT_SETTINGS;
     setSettings(DEFAULT_SETTINGS);
@@ -503,6 +515,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         weather,
         isLoadingWeather,
         alerts,
+        outbreaks,
         activeNotification,
         dismissNotification,
         showWeatherNotification,
