@@ -18,6 +18,7 @@
  *   GET  /announcements, POST /feedback, GET /ideas, POST /ideas/vote  -> app (see community.js)
  *   POST /admin/login      -> admin dashboard sign-in (ADMIN_PASSWORD)
  *   /admin/*               -> admin dashboard data: totals, announcements, feedback, feature ideas
+ *   POST /admin/ai/*       -> AI translate (EN/RW/FR) and AI insights for the dashboard
  *
  * Server env: GEMINI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, APP_API_KEY, ADMIN_API_KEY,
  * AFRICASTALKING_API_KEY, AFRICASTALKING_USERNAME, EXPO_PUBLIC_FIREBASE_*, SMS_ALERT_INTERVAL_HOURS
@@ -57,6 +58,7 @@ const marketPrices = require('./marketPrices');
 const { composeTips, runWeeklyTips, startWeeklyTipsSchedule } = require('./weeklyTips');
 const adminAuth = require('./adminAuth');
 const community = require('./community');
+const adminAi = require('./adminAi');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -307,6 +309,16 @@ const server = http.createServer(async (req, res) => {
   if (url.startsWith('/admin/')) {
     if (!adminAuth.isAdmin(req, checkAdmin)) return sendJson(res, 401, { error: 'sign in required' });
     if (!rateLimit(req, 'admin', 300, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    if (url.startsWith('/admin/ai/')) {
+      if (!rateLimit(req, 'admin-ai', 40, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'Too many AI requests, wait a few minutes.' });
+      try {
+        const result = await adminAi.handle(db, req.method, url, () => readJson(req));
+        return sendJson(res, result.status, result.body);
+      } catch (err) {
+        console.error('[admin ai]', err);
+        return sendJson(res, 500, { error: 'AI request failed' });
+      }
+    }
     try {
       const result = await community.handleAdmin(db, req.method, url, params, () => readJson(req));
       if (result) return sendJson(res, result.status, result.body);

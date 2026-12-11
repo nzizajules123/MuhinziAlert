@@ -1,9 +1,9 @@
-import { BellRing, MessageSquareText, Send, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { BellRing, Clock, Eye, EyeOff, Megaphone, MessageSquareText, Send, Smartphone, Target, Trash2, Users } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
-import { api, type Announcement, type Localized } from '../api'
-import { Badge, Button, Card, ErrorNote, inputClass, Loading, LocalizedInput } from '../ui'
-import { CROPS, cropLabel, DISTRICTS, formatDate, pick } from '../constants'
+import { api, type Announcement, type Lang, type Localized } from '../api'
+import { CROPS, cropLabel, DISTRICTS, formatDate, LANG_LABELS, pick } from '../constants'
+import { Badge, Button, Card, EmptyState, ErrorNote, inputClass, Loading, LocalizedInput, Segmented, SuccessNote } from '../ui'
 
 const LINKS: { value: string; label: string }[] = [
   { value: '', label: 'No screen (just the message)' },
@@ -21,8 +21,9 @@ const LINKS: { value: string; label: string }[] = [
 ]
 
 const empty = (): Localized => ({ en: '', rw: '', fr: '' })
+const firstOf = (t: Localized) => t.en || t.rw || t.fr
 
-function Toggle({ items, selected, onChange, label }: { items: string[]; selected: string[]; onChange: (v: string[]) => void; label: (s: string) => string }) {
+function ChipPicker({ items, selected, onChange, label }: { items: string[]; selected: string[]; onChange: (v: string[]) => void; label: (s: string) => string }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item) => {
@@ -33,11 +34,57 @@ function Toggle({ items, selected, onChange, label }: { items: string[]; selecte
             key={item}
             onClick={() => onChange(on ? selected.filter((s) => s !== item) : [...selected, item])}
             aria-pressed={on}
-            className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-300 text-stone-700 hover:border-brand-500 dark:border-stone-700 dark:text-stone-300'}`}>
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition ${on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-stone-700 ring-stone-200 hover:ring-brand-400 dark:bg-stone-900 dark:text-stone-300 dark:ring-stone-700'}`}>
             {label(item)}
           </button>
         )
       })}
+    </div>
+  )
+}
+
+function Section({ step, title, children }: { step: number; title: string; children: ReactNode }) {
+  return (
+    <div className="space-y-4">
+      <h3 className="flex items-center gap-2.5 text-sm font-bold">
+        <span className="grid size-6 place-items-center rounded-full bg-brand-600 text-xs text-white">{step}</span>
+        {title}
+      </h3>
+      <div className="space-y-4 pl-0 sm:pl-8">{children}</div>
+    </div>
+  )
+}
+
+/** How the announcement will look on a farmer's phone. */
+function PhonePreview({ title, body, priority, link }: { title: Localized; body: Localized; priority: 'normal' | 'important'; link: string }) {
+  const [lang, setLang] = useState<Lang>('rw')
+  const t = title[lang] || firstOf(title)
+  const b = body[lang] || firstOf(body)
+  const screen = LINKS.find((l) => l.value === link)?.label
+  return (
+    <div className="space-y-3">
+      <Segmented<Lang> label="Preview language" value={lang} onChange={setLang} options={(Object.keys(LANG_LABELS) as Lang[]).map((l) => ({ value: l, label: LANG_LABELS[l] }))} />
+      <div className="mx-auto w-full max-w-[300px] rounded-[2.2rem] bg-stone-900 p-2.5 shadow-xl ring-1 ring-stone-700">
+        <div className="relative overflow-hidden rounded-[1.8rem] bg-gradient-to-b from-sky-200 via-emerald-100 to-lime-100 px-3 pt-8 pb-10 dark:from-sky-900 dark:via-emerald-950 dark:to-stone-900">
+          <div className="absolute top-2 left-1/2 h-5 w-24 -translate-x-1/2 rounded-full bg-stone-900" />
+          <p className="mb-3 text-center text-4xl font-extralight text-stone-800/80 tabular-nums dark:text-white/80">07:30</p>
+          <div className="rounded-2xl bg-white/85 p-3 shadow-lg backdrop-blur dark:bg-stone-800/90">
+            <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+              <span className="grid size-5 place-items-center rounded-md bg-brand-600 text-white">
+                <Megaphone size={11} />
+              </span>
+              <span className="font-semibold">MuhinziAlert</span>
+              <span className="ml-auto">now</span>
+            </div>
+            <p className="mt-1.5 text-sm font-bold text-stone-900 dark:text-white">
+              {priority === 'important' && '⚠️ '}
+              {t || 'Your title'}
+            </p>
+            <p className="mt-0.5 line-clamp-4 text-[13px] leading-snug text-stone-700 dark:text-stone-300">{b || 'Your message to farmers appears here.'}</p>
+          </div>
+        </div>
+      </div>
+      <p className="text-center text-xs text-stone-500">{screen && link ? `Tapping it opens: ${screen}` : 'Tapping it opens the Alerts tab'}</p>
     </div>
   )
 }
@@ -47,6 +94,7 @@ export function AnnouncementsPage() {
   const [loadedAt, setLoadedAt] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const [filter, setFilter] = useState<'live' | 'hidden' | 'all'>('live')
 
   const [title, setTitle] = useState<Localized>(empty)
   const [body, setBody] = useState<Localized>(empty)
@@ -112,6 +160,7 @@ export function AnnouncementsPage() {
       setBody(empty())
       setSendSms(false)
       setNotice(`Published.${created.sms?.requested ? ` SMS sent to ${created.sms.sent} farmer(s).` : ''} Phones pick it up the next time the app refreshes.`)
+      setFilter('live')
       setReload((n) => n + 1)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not publish')
@@ -130,111 +179,168 @@ export function AnnouncementsPage() {
     setReload((n) => n + 1)
   }
 
+  const isLive = (a: Announcement) => a.active && !(a.expiresAt && Date.parse(a.expiresAt) < loadedAt)
+  const live = (items ?? []).filter(isLive)
+  const shown = (items ?? []).filter((a) => (filter === 'all' ? true : filter === 'live' ? isLive(a) : !isLive(a)))
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,26rem)_1fr]">
-      <Card title="New announcement">
-        <form onSubmit={submit} className="space-y-5">
-          <LocalizedInput label="Title" value={title} onChange={setTitle} maxLength={80} />
-          <LocalizedInput label="Message" value={body} onChange={setBody} multiline maxLength={500} />
+    <div className="space-y-8">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Card icon={<Megaphone size={17} />} title="New announcement" subtitle="Farmers see it in Alerts and as a phone notification">
+          <form onSubmit={submit} className="space-y-8">
+            <Section step={1} title="Message">
+              <LocalizedInput label="Title" value={title} onChange={setTitle} maxLength={80} />
+              <LocalizedInput label="Message" value={body} onChange={setBody} multiline maxLength={500} />
+            </Section>
 
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">Opens in the app</span>
-            <select className={inputClass} value={link} onChange={(e) => setLink(e.target.value)}>
-              {LINKS.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Section step={2} title="Audience">
+              <div className="space-y-2">
+                <span className="block text-sm font-semibold">
+                  Districts <span className="font-normal text-stone-500">{districts.length ? `(${districts.length} selected)` : '(none selected = all)'}</span>
+                </span>
+                <ChipPicker items={DISTRICTS} selected={districts} onChange={setDistricts} label={(d) => d} />
+              </div>
+              <div className="space-y-2">
+                <span className="block text-sm font-semibold">
+                  Crops <span className="font-normal text-stone-500">{crops.length ? `(${crops.length} selected)` : '(none selected = all)'}</span>
+                </span>
+                <ChipPicker items={CROPS} selected={crops} onChange={setCrops} label={cropLabel} />
+              </div>
+            </Section>
 
-          <div>
-            <span className="mb-1 block text-sm font-semibold">Priority</span>
-            <div className="flex gap-2">
-              <Button small variant={priority === 'normal' ? 'primary' : 'soft'} onClick={() => setPriority('normal')}>
-                Normal
-              </Button>
-              <Button small variant={priority === 'important' ? 'primary' : 'soft'} onClick={() => setPriority('important')}>
-                Important
-              </Button>
+            <Section step={3} title="Delivery">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-semibold">Opens in the app</span>
+                  <select className={inputClass} value={link} onChange={(e) => setLink(e.target.value)}>
+                    {LINKS.map((l) => (
+                      <option key={l.value} value={l.value}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-semibold">Show until (optional)</span>
+                  <input type="date" className={inputClass} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+                </label>
+              </div>
+              <div>
+                <span className="mb-1.5 block text-sm font-semibold">Priority</span>
+                <Segmented<'normal' | 'important'>
+                  label="Priority"
+                  value={priority}
+                  onChange={setPriority}
+                  options={[
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'important', label: 'Important' },
+                  ]}
+                />
+              </div>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-stone-50 p-3.5 ring-1 ring-stone-200/80 dark:bg-white/[0.03] dark:ring-white/[0.07]">
+                <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} />
+                <span className="text-sm">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <MessageSquareText size={15} /> Also send by SMS
+                  </span>
+                  <span className="block text-stone-500">Only to farmers who turned SMS alerts on{audience ? ` (${audience.smsFarmers} of ${audience.farmers} in this audience)` : ''}.</span>
+                </span>
+              </label>
+            </Section>
+
+            <div className="space-y-3 border-t border-stone-100 pt-5 dark:border-white/[0.06]">
+              <ErrorNote error={formError} />
+              {notice && <SuccessNote>{notice}</SuccessNote>}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-1.5 text-sm text-stone-500">
+                  <Users size={15} /> Reaches {audience ? <strong className="text-stone-900 dark:text-white">{audience.farmers}</strong> : '…'} registered farmer(s)
+                </p>
+                <Button type="submit" disabled={busy}>
+                  <Send size={16} /> {busy ? 'Publishing…' : 'Publish announcement'}
+                </Button>
+              </div>
             </div>
-          </div>
+          </form>
+        </Card>
 
-          <div className="space-y-2">
-            <span className="block text-sm font-semibold">Districts {districts.length === 0 && <span className="font-normal text-stone-500">(none selected = all)</span>}</span>
-            <Toggle items={DISTRICTS} selected={districts} onChange={setDistricts} label={(d) => d} />
-          </div>
-          <div className="space-y-2">
-            <span className="block text-sm font-semibold">Crops {crops.length === 0 && <span className="font-normal text-stone-500">(none selected = all)</span>}</span>
-            <Toggle items={CROPS} selected={crops} onChange={setCrops} label={cropLabel} />
-          </div>
+        <div className="space-y-4 xl:sticky xl:top-8">
+          <Card icon={<Smartphone size={17} />} title="Live preview" subtitle="How farmers will see it">
+            <PhonePreview title={title} body={body} priority={priority} link={link} />
+          </Card>
+          <Card icon={<Target size={17} />} title="Audience">
+            <dl className="grid grid-cols-2 gap-3 text-center">
+              <div className="rounded-xl bg-stone-50 p-3 dark:bg-white/[0.03]">
+                <dt className="text-xs text-stone-500">App &amp; USSD</dt>
+                <dd className="text-2xl font-extrabold tabular-nums">{audience?.farmers ?? '–'}</dd>
+              </div>
+              <div className="rounded-xl bg-stone-50 p-3 dark:bg-white/[0.03]">
+                <dt className="text-xs text-stone-500">With SMS on</dt>
+                <dd className="text-2xl font-extrabold tabular-nums">{audience?.smsFarmers ?? '–'}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-xs text-stone-500">{districts.length ? districts.join(', ') : 'All districts'} · {crops.length ? crops.map(cropLabel).join(', ') : 'all crops'}</p>
+          </Card>
+        </div>
+      </div>
 
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">Show until (optional)</span>
-            <input type="date" className={inputClass} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
-          </label>
-
-          <label className="flex items-start gap-3 rounded-xl bg-stone-50 p-3 dark:bg-stone-800/60">
-            <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} />
-            <span className="text-sm">
-              <span className="font-semibold">Also send by SMS</span>
-              <span className="block text-stone-500">Only to farmers who turned SMS alerts on{audience ? ` (${audience.smsFarmers} of ${audience.farmers} in this audience)` : ''}.</span>
-            </span>
-          </label>
-
-          <p className="text-sm text-stone-500">Reaches {audience ? <strong>{audience.farmers}</strong> : '…'} registered farmer(s), plus anyone using the app in the chosen districts.</p>
-          <ErrorNote error={formError} />
-          {notice && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{notice}</p>}
-          <div className="grid">
-            <Button type="submit" disabled={busy}>
-              <Send size={16} /> {busy ? 'Publishing…' : 'Publish announcement'}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      <Card title="Announcements">
+      {/* Published */}
+      <Card
+        icon={<BellRing size={17} />}
+        title="Published announcements"
+        subtitle={`${live.length} live now`}
+        action={
+          <Segmented
+            label="Filter"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'live', label: 'Live', count: live.length },
+              { value: 'hidden', label: 'Hidden', count: (items?.length ?? 0) - live.length },
+              { value: 'all', label: 'All', count: items?.length ?? 0 },
+            ]}
+          />
+        }>
         <ErrorNote error={error} />
         {!items ? (
           <Loading />
-        ) : items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-stone-500">Nothing published yet.</p>
+        ) : shown.length === 0 ? (
+          <EmptyState icon={<Megaphone size={22} />} text={filter === 'live' ? 'No announcement is live right now.' : 'Nothing here.'} />
         ) : (
-          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-            {items.map((a) => {
+          <ul className="grid gap-3 md:grid-cols-2">
+            {shown.map((a) => {
+              const on = isLive(a)
               const expired = !!a.expiresAt && Date.parse(a.expiresAt) < loadedAt
-              const live = a.active && !expired
               return (
-                <li key={a.id} className="flex flex-wrap items-start gap-3 py-4">
-                  <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${a.priority === 'important' ? 'bg-amber-100 text-amber-700' : 'bg-brand-50 text-brand-600'}`}>
-                    <BellRing size={16} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold">{pick(a.title)}</h3>
-                      {live ? <Badge tone="green">Live</Badge> : <Badge>{expired ? 'Expired' : 'Hidden'}</Badge>}
-                      {a.priority === 'important' && <Badge tone="amber">Important</Badge>}
-                      {a.sms?.requested && (
-                        <Badge tone="blue">
-                          <MessageSquareText size={11} className="mr-1" /> SMS {a.sms.sent}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{pick(a.body)}</p>
-                    <p className="mt-1 text-xs text-stone-500">
-                      {formatDate(a.createdAt)} · {a.target.districts.length ? a.target.districts.join(', ') : 'All districts'}
-                      {a.target.crops.length ? ` · ${a.target.crops.map(cropLabel).join(', ')}` : ''}
-                      {a.link ? ` · opens ${a.link}` : ''}
-                      {a.expiresAt ? ` · until ${formatDate(a.expiresAt)}` : ''}
-                    </p>
+                <li
+                  key={a.id}
+                  className={`relative flex flex-col overflow-hidden rounded-2xl p-4 ring-1 transition hover:shadow-(--shadow-lift) ${on ? 'bg-white ring-stone-200 dark:bg-stone-900 dark:ring-white/10' : 'bg-stone-50 ring-stone-200/70 dark:bg-white/[0.02] dark:ring-white/[0.06]'}`}>
+                  <span className={`absolute inset-y-0 left-0 w-1 ${a.priority === 'important' ? 'bg-amber-400' : on ? 'bg-brand-500' : 'bg-stone-300 dark:bg-stone-700'}`} />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {on ? <Badge tone="green">Live</Badge> : <Badge>{expired ? 'Expired' : 'Hidden'}</Badge>}
+                    {a.priority === 'important' && <Badge tone="amber">Important</Badge>}
+                    {a.sms?.requested && (
+                      <Badge tone="blue">
+                        <MessageSquareText size={11} /> SMS {a.sms.sent}
+                      </Badge>
+                    )}
                   </div>
-                  <div className="flex gap-2">
-                    <Button small variant="soft" onClick={() => setActive(a, !a.active)}>
-                      {a.active ? 'Hide' : 'Show'}
+                  <h3 className="mt-2 font-bold">{pick(a.title)}</h3>
+                  <p className="mt-1 line-clamp-3 text-sm text-stone-600 dark:text-stone-300">{pick(a.body)}</p>
+                  <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={12} /> {formatDate(a.createdAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Target size={12} /> {a.target.districts.length ? a.target.districts.join(', ') : 'All districts'}
+                      {a.target.crops.length ? ` · ${a.target.crops.map(cropLabel).join(', ')}` : ''}
+                    </span>
+                  </p>
+                  <div className="mt-4 flex gap-2 border-t border-stone-100 pt-3 dark:border-white/[0.06]">
+                    <Button small variant="outline" onClick={() => setActive(a, !a.active)}>
+                      {a.active ? <EyeOff size={14} /> : <Eye size={14} />} {a.active ? 'Hide' : 'Show again'}
                     </Button>
                     <Button small variant="danger" onClick={() => remove(a)}>
-                      <Trash2 size={14} />
-                      <span className="sr-only">Delete</span>
+                      <Trash2 size={14} /> Delete
                     </Button>
                   </div>
                 </li>
