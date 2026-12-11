@@ -2,6 +2,7 @@ import { LayoutDashboard, Lightbulb, LogOut, Megaphone, MessageSquareHeart, Spro
 import { useEffect, useState, type ComponentType } from 'react'
 
 import { API_URL, clearToken, getToken, setSignedOutHandler } from './api'
+import { InstallBanner } from './InstallBanner'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
 import { FeedbackPage } from './pages/FeedbackPage'
 import { IdeasPage } from './pages/IdeasPage'
@@ -33,7 +34,13 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  if (!signedIn) return <Login onSignedIn={() => setSignedIn(true)} />
+  if (!signedIn)
+    return (
+      <>
+        <Login onSignedIn={() => setSignedIn(true)} />
+        <InstallBanner />
+      </>
+    )
 
   const current = PAGES.find((p) => p.id === page) ?? PAGES[0]
   const signOut = () => {
@@ -86,6 +93,7 @@ export default function App() {
         </header>
         <current.Component key={current.id} />
       </main>
+      <InstallBanner />
     </div>
   )
 }
