@@ -1,0 +1,15 @@
+{
+  "cli": {
+    "version": ">= 12.5.2",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "production": {
+      "environment": "production",
+      "credentialsSource": "local",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
