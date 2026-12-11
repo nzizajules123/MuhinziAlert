@@ -6,39 +6,42 @@ import { useApp } from '@/context/AppContext';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 import { LanguageCode } from '@/types/app';
 
-const APK_VERSION = '1.0.1';
+export const APK_VERSION = '1.0.1';
 const APK_FILENAME = `MuhinziAlert-${APK_VERSION}.apk`;
 const DEFAULT_APK_URL =
   'https://expo.dev/artifacts/eas/HJUfVF2s_fAMll20wawI-mkjV1Y44-2tmMBcgECGm8s.apk';
-const APK_DOWNLOAD_URL =
+export const APK_DOWNLOAD_URL =
   (process.env.EXPO_PUBLIC_APK_DOWNLOAD_URL || '').trim() || DEFAULT_APK_URL;
 
-const DISMISS_KEY = `muhinzi_web_apk_toast_dismissed_${APK_VERSION}`;
+const DISMISS_KEY = `muhinzi_web_apk_toast_top_dismissed_${APK_VERSION}`;
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
-const COPY: Record<
+export const INSTALL_APK_COPY: Record<
   LanguageCode,
-  { title: string; subtitle: string; install: string; downloading: string; dismissLabel: string }
+  { title: string; subtitle: string; install: string; shortInstall: string; downloading: string; dismissLabel: string }
 > = {
   en: {
     title: 'Install MuhinziAlert App',
-    subtitle: `Get the Android app (v${APK_VERSION}) for offline access and weather alerts.`,
+    subtitle: `Get the Android app (v${APK_VERSION}) for offline access and alerts.`,
     install: 'Install APK',
-    downloading: 'Downloading APK… Tap the downloaded file to install.',
+    shortInstall: 'Install APK',
+    downloading: 'Downloading APK… Open the file to install.',
     dismissLabel: 'Dismiss install prompt',
   },
   rw: {
     title: 'Shyira MuhinziAlert kuri telefoni',
-    subtitle: `Kuramo porogaramu ya Android (v${APK_VERSION}) ikore nta murandasi n'integuza z'ikirere.`,
+    subtitle: `Kuramo porogaramu ya Android (v${APK_VERSION}) ikore nta murandasi.`,
     install: 'Kuramo APK',
+    shortInstall: 'APK',
     downloading: 'Iri gukuramo APK… Fungura dosiye uyishyiremo.',
     dismissLabel: 'Funga ubutumwa',
   },
   fr: {
     title: "Installer l'app MuhinziAlert",
-    subtitle: `Téléchargez l'app Android (v${APK_VERSION}) pour le mode hors-ligne et les alertes.`,
+    subtitle: `Téléchargez l'app Android (v${APK_VERSION}) pour le mode hors-ligne.`,
     install: "Installer l'APK",
-    downloading: 'Téléchargement… Ouvrez le fichier téléchargé pour installer.',
+    shortInstall: 'APK',
+    downloading: 'Téléchargement… Ouvrez le fichier pour installer.',
     dismissLabel: 'Fermer',
   },
 };
@@ -63,7 +66,7 @@ function saveSnooze() {
   }
 }
 
-function triggerApkDownload(url: string) {
+export function triggerApkDownload(url: string = APK_DOWNLOAD_URL) {
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     const link = document.createElement('a');
     link.href = url;
@@ -78,9 +81,8 @@ function triggerApkDownload(url: string) {
 }
 
 /**
- * Web-only floating toast prompting visitors to download and install the
- * MuhinziAlert Android APK. Hidden on native builds and snoozed for 7 days
- * when dismissed.
+ * Web-only floating toast pinned at the top of the screen prompting visitors
+ * to download and install the MuhinziAlert Android APK. Hidden on native builds.
  */
 export function InstallAppToast() {
   const Colors = useColors();
@@ -93,7 +95,7 @@ export function InstallAppToast() {
     return null;
   }
 
-  const copy = COPY[profile.language] || COPY.en;
+  const copy = INSTALL_APK_COPY[profile.language] || INSTALL_APK_COPY.en;
 
   const handleInstall = () => {
     triggerApkDownload(APK_DOWNLOAD_URL);
@@ -107,7 +109,12 @@ export function InstallAppToast() {
   };
 
   return (
-    <View style={styles.wrapper} pointerEvents="box-none">
+    <View
+      style={[
+        styles.wrapper,
+        Platform.OS === 'web' ? ({ position: 'fixed' } as unknown as object) : null,
+      ]}
+      pointerEvents="box-none">
       <View style={styles.toast} accessibilityRole="alert">
         <View style={styles.iconBox}>
           {started ? (
@@ -118,14 +125,20 @@ export function InstallAppToast() {
         </View>
 
         <View style={styles.textCol}>
-          <Text style={styles.title}>{copy.title}</Text>
-          <Text style={styles.subtitle}>{started ? copy.downloading : copy.subtitle}</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            {copy.title}
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={2}>
+            {started ? copy.downloading : copy.subtitle}
+          </Text>
         </View>
 
         {!started && (
           <Pressable
             style={({ pressed }) => [styles.installBtn, pressed && styles.pressed]}
-            onPress={handleInstall}>
+            onPress={handleInstall}
+            accessibilityRole="button"
+            accessibilityLabel={copy.install}>
             <Download size={15} color={Colors.textWhite} strokeWidth={2.4} />
             <Text style={styles.installBtnText}>{copy.install}</Text>
           </Pressable>
@@ -134,6 +147,7 @@ export function InstallAppToast() {
         <Pressable
           style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
           onPress={handleDismiss}
+          accessibilityRole="button"
           accessibilityLabel={copy.dismissLabel}>
           <X size={16} color={Colors.textSecondary} strokeWidth={2.2} />
         </Pressable>
@@ -146,37 +160,38 @@ const useStyles = makeStyles((Colors) =>
   StyleSheet.create({
     wrapper: {
       position: 'absolute',
+      top: 12,
       left: 12,
       right: 12,
-      bottom: 92,
       alignItems: 'center',
-      zIndex: 50,
+      zIndex: 9999,
     },
     toast: {
       width: '100%',
-      maxWidth: 480,
+      maxWidth: 520,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: 10,
       backgroundColor: Colors.card,
-      borderRadius: 18,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-      borderWidth: 1,
-      borderColor: Colors.border,
+      borderRadius: 16,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderWidth: 1.5,
+      borderColor: Colors.primary,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.16,
+      shadowOpacity: 0.18,
       shadowRadius: 18,
-      elevation: 10,
+      elevation: 14,
     },
     iconBox: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
+      width: 38,
+      height: 38,
+      borderRadius: 11,
       backgroundColor: Colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
     },
     textCol: {
       flex: 1,
@@ -190,7 +205,7 @@ const useStyles = makeStyles((Colors) =>
     subtitle: {
       fontSize: 12,
       color: Colors.textSecondary,
-      marginTop: 2,
+      marginTop: 1,
       lineHeight: 16,
     },
     installBtn: {
@@ -200,7 +215,8 @@ const useStyles = makeStyles((Colors) =>
       backgroundColor: Colors.primary,
       paddingVertical: 8,
       paddingHorizontal: 12,
-      borderRadius: 12,
+      borderRadius: 11,
+      flexShrink: 0,
     },
     installBtnText: {
       color: Colors.textWhite,
@@ -210,6 +226,7 @@ const useStyles = makeStyles((Colors) =>
     closeBtn: {
       padding: 6,
       borderRadius: 10,
+      flexShrink: 0,
     },
     pressed: {
       opacity: 0.8,

@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Bell, ChevronDown, MapPin } from 'lucide-react-native';
+import { Bell, ChevronDown, Download, MapPin } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { INSTALL_APK_COPY, triggerApkDownload } from '@/components/muhinzi/InstallAppToast';
 
 import { Radius, Shadows, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
@@ -46,18 +48,33 @@ export function TopHeader({ title }: { title?: string }) {
         </Pressable>
       </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}
-        onPress={showWeatherNotification}
-        accessibilityRole="button"
-        accessibilityLabel={dict.weatherAlert}>
-        <Bell size={21} color={Colors.textPrimary} strokeWidth={2.1} />
-        {urgentCount > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{urgentCount > 9 ? '9+' : urgentCount}</Text>
-          </View>
+      <View style={styles.rightActions}>
+        {Platform.OS === 'web' && (
+          <Pressable
+            style={({ pressed }) => [styles.apkButton, pressed && styles.pressed]}
+            onPress={() => triggerApkDownload()}
+            accessibilityRole="button"
+            accessibilityLabel={(INSTALL_APK_COPY[profile.language] || INSTALL_APK_COPY.en).install}>
+            <Download size={15} color={Colors.textWhite} strokeWidth={2.4} />
+            <Text style={styles.apkButtonText}>
+              {(INSTALL_APK_COPY[profile.language] || INSTALL_APK_COPY.en).shortInstall}
+            </Text>
+          </Pressable>
         )}
-      </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}
+          onPress={showWeatherNotification}
+          accessibilityRole="button"
+          accessibilityLabel={dict.weatherAlert}>
+          <Bell size={21} color={Colors.textPrimary} strokeWidth={2.1} />
+          {urgentCount > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{urgentCount > 9 ? '9+' : urgentCount}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
     </View>
     <OfflineBanner />
     </>
@@ -102,6 +119,27 @@ const useStyles = makeStyles((Colors) =>
   locationSub: {
     fontWeight: '500',
     color: Colors.textSecondary,
+  },
+  rightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  apkButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primary,
+    ...Shadows.sm,
+  },
+  apkButtonText: {
+    color: Colors.textWhite,
+    fontSize: 12,
+    fontWeight: '800',
   },
   bellButton: {
     width: 46,
