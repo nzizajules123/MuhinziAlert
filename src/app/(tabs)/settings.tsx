@@ -13,6 +13,7 @@ import {
   Leaf,
   Lightbulb,
   MapPin,
+  MessageSquareHeart,
   MessageSquareText,
   Moon,
   RefreshCw,
@@ -462,6 +463,14 @@ export default function SettingsScreen() {
         {/* About */}
         <Text style={styles.sectionLabel}>{dict.aboutSection}</Text>
         <Card padded={false} style={styles.listCard}>
+          <Row
+            icon={<MessageSquareHeart size={18} color={Colors.primary} strokeWidth={2.2} />}
+            tone="good"
+            title={tt(profile.language).feedbackTitle}
+            subtitle={tt(profile.language).feedbackSub}
+            onPress={() => router.push('/feedback')}
+            right={<ChevronRight size={18} color={Colors.textMuted} />}
+          />
           <Row
             icon={<Leaf size={18} color={Colors.primary} strokeWidth={2.2} />}
             tone="good"

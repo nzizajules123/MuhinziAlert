@@ -6,6 +6,7 @@ import {
   Calculator,
   Camera,
   ChevronRight,
+  MessageSquareHeart,
   NotebookPen,
   Stethoscope,
   Store,
@@ -119,6 +120,20 @@ export function FarmToolsSection() {
           );
         })}
       </View>
+
+      <Pressable
+        onPress={() => router.push('/feedback')}
+        style={({ pressed }) => [styles.feedback, pressed && styles.pressed]}
+        accessibilityRole="button">
+        <View style={[styles.tileIcon, { backgroundColor: Colors.mintSoft }]}>
+          <MessageSquareHeart size={21} color={Colors.primary} strokeWidth={2.2} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.tileLabel}>{text.feedbackPrompt}</Text>
+          <Text style={styles.tileDesc}>{text.feedbackPromptSub}</Text>
+        </View>
+        <ChevronRight size={18} color={Colors.textMuted} />
+      </Pressable>
     </>
   );
 }
@@ -173,6 +188,16 @@ const useStyles = makeStyles((Colors) =>
       borderWidth: 1,
       borderColor: Colors.divider,
       ...Shadows.sm,
+    },
+    feedback: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.md,
+      padding: Spacing.md,
+      borderRadius: Radius.lg,
+      backgroundColor: Colors.card,
+      borderWidth: 1,
+      borderColor: Colors.mintBorder,
     },
     tileIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
     tileLabel: { fontSize: 13, fontWeight: '800', color: Colors.textPrimary },

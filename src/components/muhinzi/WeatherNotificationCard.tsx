@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { CloudLightning, Eye } from 'lucide-react-native';
+import { CloudLightning, Eye, Megaphone } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/constants/i18n';
+import { tt } from '@/constants/toolsText';
 import { useApp } from '@/context/AppContext';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 
@@ -17,6 +18,9 @@ export function WeatherNotificationCard() {
   if (!activeNotification) {
     return null;
   }
+  // Announcements from the MuhinziAlert team look different from weather alerts
+  const isAnnouncement = activeNotification.id.startsWith('ann-');
+  const label = isAnnouncement ? activeNotification.timeLabel.toUpperCase() : dict.weatherAlert;
 
   return (
     <Modal
@@ -27,13 +31,17 @@ export function WeatherNotificationCard() {
       <Pressable style={styles.backdrop} onPress={dismissNotification}>
         <Pressable style={styles.card} onPress={(e) => e.stopPropagation()}>
           <View style={styles.headerRow}>
-            <View style={styles.iconCircle}>
-              <CloudLightning size={22} color="#6E1212" strokeWidth={2.2} />
+            <View style={[styles.iconCircle, isAnnouncement && { backgroundColor: Colors.mintSoft }]}>
+              {isAnnouncement ? (
+                <Megaphone size={22} color={Colors.primary} strokeWidth={2.2} />
+              ) : (
+                <CloudLightning size={22} color="#6E1212" strokeWidth={2.2} />
+              )}
             </View>
 
             <View style={styles.titleColumn}>
               <View style={styles.topMetaRow}>
-                <Text style={styles.alertLabel}>{dict.weatherAlert}</Text>
+                <Text style={[styles.alertLabel, isAnnouncement && { color: Colors.primary }]}>{label}</Text>
                 <Text style={styles.justNow}>{dict.justNow}</Text>
               </View>
               <Text style={styles.title}>{activeNotification.title}</Text>
@@ -47,10 +55,10 @@ export function WeatherNotificationCard() {
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
               onPress={() => {
                 dismissNotification();
-                router.push('/(tabs)');
+                router.push((isAnnouncement ? activeNotification.link || '/alerts' : '/(tabs)') as never);
               }}>
               <Eye size={18} color={Colors.textWhite} strokeWidth={2.2} />
-              <Text style={styles.primaryBtnText}>{dict.viewForecast}</Text>
+              <Text style={styles.primaryBtnText}>{isAnnouncement ? tt(profile.language).seeDetails : dict.viewForecast}</Text>
             </Pressable>
 
             <Pressable

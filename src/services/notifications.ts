@@ -165,7 +165,7 @@ export async function presentAlertNotification(alert: AlertItem, badge?: number)
       content: {
         title: alert.title,
         body: alert.message,
-        data: { url: '/alerts', alertId: alert.id },
+        data: { url: alert.link ?? '/alerts', alertId: alert.id },
         ...(typeof badge === 'number' ? { badge } : {}),
       },
       trigger: Platform.OS === 'android' ? { channelId: CHANNELS.alerts } : null,

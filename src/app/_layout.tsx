@@ -77,6 +77,7 @@ function ThemedStack() {
         <Stack.Screen name="calculator" />
         <Stack.Screen name="outbreaks" />
         <Stack.Screen name="expert" />
+        <Stack.Screen name="feedback" />
       </Stack>
       <WeatherNotificationCard />
       <OfflineQueueRunner />
