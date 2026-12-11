@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MuhinziAlert",
-    "slug": "rwtype",
+    "slug": "muhinzialert",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -96,7 +96,7 @@
         }
       },
       "eas": {
-        "projectId": "0b2ebd4d-1e01-415b-908a-939e35a23963"
+        "projectId": "d02b893a-1f93-4aae-b79f-8a65ffa7f211"
       }
     },
     "owner": "softdev250s-team"
