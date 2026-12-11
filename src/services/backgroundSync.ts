@@ -16,6 +16,7 @@ import { countDueTasks } from '@/services/farmTasks';
 import { fetchFirebaseAlerts } from '@/services/firebase';
 import { buildForecastAlerts } from '@/services/forecastAlerts';
 import { fetchOutbreaks, outbreakAlerts } from '@/services/outbreaks';
+import { announcementAlerts, fetchAnnouncements } from '@/services/community';
 import {
   configureNotifications,
   presentAlertNotification,
@@ -48,11 +49,13 @@ export async function runAlertSync(): Promise<AlertItem[]> {
     profile.sector ?? '',
     profile.language ?? 'en'
   );
-  const [remote, outbreaks] = await Promise.all([
+  const [remote, outbreaks, announcements] = await Promise.all([
     fetchFirebaseAlerts(profile.district),
     fetchOutbreaks(profile).catch(() => ({ report: null })),
+    fetchAnnouncements(profile).catch(() => []),
   ]);
   const alerts = [
+    ...announcementAlerts(announcements, profile.language ?? 'en', profile.district),
     ...remote,
     ...outbreakAlerts(outbreaks.report, profile.language ?? 'en'),
     ...buildForecastAlerts(weather, profile.language ?? 'en', profile.district),
@@ -70,7 +73,8 @@ export async function runAlertSync(): Promise<AlertItem[]> {
   if (settings.weatherAlerts) {
     await configureNotifications();
     const fresh = alerts.filter(
-      (a) => !notified.includes(a.id) && (a.severity === 'danger' || a.severity === 'warning')
+      (a) =>
+        !notified.includes(a.id) && (a.severity === 'danger' || a.severity === 'warning' || a.id.startsWith('ann-'))
     );
     for (const alert of fresh) {
       await presentAlertNotification(alert, badge);

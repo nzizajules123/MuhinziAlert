@@ -13,6 +13,7 @@ import {
 import { buildForecastAlerts } from '@/services/forecastAlerts';
 import { resetToolData } from '@/services/toolData';
 import { fetchOutbreaks, OutbreakReport, outbreakAlerts } from '@/services/outbreaks';
+import { announcementAlerts, fetchAnnouncements } from '@/services/community';
 import {
   cancelDailyBriefing,
   cancelNotification,
@@ -199,22 +200,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       setWeather(nextWeather);
 
-      const [remoteAlerts, outbreak] = await Promise.all([
+      const [remoteAlerts, outbreak, announcements] = await Promise.all([
         fetchFirebaseAlerts(profile.district),
         fetchOutbreaks({ ...profileRef.current, district: profile.district, sector: profile.sector }).catch(() => ({
           report: null,
         })),
+        fetchAnnouncements({ ...profileRef.current, district: profile.district }).catch(() => []),
       ]);
       setOutbreaks(outbreak.report);
       const localAlerts = buildForecastAlerts(nextWeather, profile.language, profile.district);
-      const nextAlerts = [...remoteAlerts, ...outbreakAlerts(outbreak.report, profile.language), ...localAlerts];
+      const nextAlerts = [
+        ...announcementAlerts(announcements, profile.language, profile.district),
+        ...remoteAlerts,
+        ...outbreakAlerts(outbreak.report, profile.language),
+        ...localAlerts,
+      ];
       setAlerts(nextAlerts);
 
       // App is open: surface a brand-new danger alert in-app and mark everything as
       // notified so the background task does not push it again.
       const notified = await loadNotifiedAlertIds();
+      // Weather danger or a new announcement from the MuhinziAlert team
       const freshDanger = nextAlerts.find(
-        (a) => a.severity === 'danger' && !notified.includes(a.id)
+        (a) => (a.severity === 'danger' || a.id.startsWith('ann-')) && !notified.includes(a.id)
       );
       if (freshDanger && settingsRef.current.weatherAlerts) {
         setActiveNotification(freshDanger);

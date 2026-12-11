@@ -15,6 +15,9 @@
  *   GET  /market/prices    -> crop market prices near the farmer (WFP data)
  *   POST /sms/tips/run     -> (admin) send this week's SMS tips now
  *   GET  /sms/tips/preview -> (admin) the weekly SMS one farmer would get
+ *   GET  /announcements, POST /feedback, GET /ideas, POST /ideas/vote  -> app (see community.js)
+ *   POST /admin/login      -> admin dashboard sign-in (ADMIN_PASSWORD)
+ *   /admin/*               -> admin dashboard data: totals, announcements, feedback, feature ideas
  *
  * Server env: GEMINI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, APP_API_KEY, ADMIN_API_KEY,
  * AFRICASTALKING_API_KEY, AFRICASTALKING_USERNAME, EXPO_PUBLIC_FIREBASE_*, SMS_ALERT_INTERVAL_HOURS
@@ -28,7 +31,20 @@ const path = require('path');
 const querystring = require('querystring');
 
 const { initializeApp, getApps } = require('firebase/app');
-const { collection, doc, getDoc, getDocs, getFirestore, query, setDoc, where } = require('firebase/firestore');
+const {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  increment,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} = require('firebase/firestore');
 
 const { sendAfricasTalkingSms } = require('./africasTalking');
 const { handleUssdRequest } = require('./ussdHandler');
@@ -39,6 +55,8 @@ const imageUpload = require('./imageUpload');
 const { getOutbreaks } = require('./outbreaks');
 const marketPrices = require('./marketPrices');
 const { composeTips, runWeeklyTips, startWeeklyTipsSchedule } = require('./weeklyTips');
+const adminAuth = require('./adminAuth');
+const community = require('./community');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -60,13 +78,40 @@ function loadRootEnv() {
 
 loadRootEnv();
 
+/** Generic document helpers on the in-memory store (used when Firebase isn't configured). */
+function memoryDocs(store) {
+  const OPS = { '==': (a, b) => a === b, '>=': (a, b) => a >= b, '<=': (a, b) => a <= b };
+  let seq = 0;
+  return {
+    listDocs: async (col, opts = {}) =>
+      [...store.entries()]
+        .filter(([k]) => k.startsWith(`${col}/`))
+        .map(([k, v]) => ({ id: k.slice(col.length + 1), ...v }))
+        .filter((d) => (opts.where || []).every(([f, op, val]) => OPS[op](d[f], val))),
+    getDoc: async (col, id) => store.get(`${col}/${id}`) || null,
+    setDoc: async (col, id, data) => store.set(`${col}/${id}`, data),
+    addDoc: async (col, data) => {
+      const id = `m${Date.now().toString(36)}${(seq++).toString(36)}`;
+      store.set(`${col}/${id}`, data);
+      return id;
+    },
+    updateDoc: async (col, id, patch) => store.set(`${col}/${id}`, { ...(store.get(`${col}/${id}`) || {}), ...patch }),
+    deleteDoc: async (col, id) => store.delete(`${col}/${id}`),
+    increment: async (col, id, field, n) => {
+      const cur = store.get(`${col}/${id}`) || {};
+      store.set(`${col}/${id}`, { ...cur, [field]: (cur[field] || 0) + n });
+    },
+  };
+}
+
 // Firestore adapter compatible with ussdHandler.js (supports Firebase Web SDK in Node)
 function createFirestoreAdapter() {
   const apiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
   const projectId = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID;
 
-  if (!apiKey || !projectId) {
-    console.warn('[USSD] Firebase env vars missing — using in-memory store fallback.');
+  // USE_MEMORY_DB=1: local testing without touching the real Firestore data
+  if (!apiKey || !projectId || process.env.USE_MEMORY_DB === '1') {
+    console.warn('[USSD] Using the in-memory store (Firebase env vars missing or USE_MEMORY_DB=1).');
     const memoryStore = new Map();
     return {
       listSmsFarmers: async () =>
@@ -74,6 +119,7 @@ function createFirestoreAdapter() {
           .filter(([k, v]) => k.startsWith('farmers/') && v.smsEnabled)
           .map(([k, v]) => ({ id: k.slice(8), ...v })),
       listPlantScans: async () => [],
+      ...memoryDocs(memoryStore),
       collection: (colName) => ({
         doc: (id) => ({
           get: async () => {
@@ -107,6 +153,20 @@ function createFirestoreAdapter() {
       const snap = await getDocs(query(collection(firestore, 'farmers'), where('smsEnabled', '==', true)));
       return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     },
+    listDocs: async (col, opts = {}) => {
+      const filters = (opts.where || []).map(([f, op, val]) => where(f, op, val));
+      const snap = await getDocs(filters.length ? query(collection(firestore, col), ...filters) : collection(firestore, col));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
+    getDoc: async (col, id) => {
+      const snap = await getDoc(doc(firestore, col, id));
+      return snap.exists() ? snap.data() : null;
+    },
+    setDoc: async (col, id, data) => setDoc(doc(firestore, col, id), data),
+    addDoc: async (col, data) => (await addDoc(collection(firestore, col), data)).id,
+    updateDoc: async (col, id, patch) => updateDoc(doc(firestore, col, id), patch),
+    deleteDoc: async (col, id) => deleteDoc(doc(firestore, col, id)),
+    increment: async (col, id, field, n) => updateDoc(doc(firestore, col, id), { [field]: increment(n) }),
     /** Plant-doctor scans whose outbreakKey ("district|week") is one of `keys` (max 30). */
     listPlantScans: async (keys) => {
       const snap = await getDocs(query(collection(firestore, 'plantScans'), where('outbreakKey', 'in', keys.slice(0, 30))));
@@ -172,8 +232,8 @@ const server = http.createServer(async (req, res) => {
 
   // CORS (the Expo web build calls this API from the browser)
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-key, x-admin-key');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-app-key, x-admin-key');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
@@ -231,6 +291,55 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error('[images]', err);
       return sendJson(res, 500, { error: 'upload failed' });
+    }
+  }
+
+  // ---------- Admin dashboard ----------
+  if (url === '/admin/login' && req.method === 'POST') {
+    if (!rateLimit(req, 'admin-login', 8, 15 * 60 * 1000)) return sendJson(res, 429, { error: 'too many attempts, wait 15 minutes' });
+    try {
+      const result = adminAuth.login(await readJson(req));
+      return sendJson(res, result.status, result.body);
+    } catch {
+      return sendJson(res, 400, { error: 'bad request' });
+    }
+  }
+  if (url.startsWith('/admin/')) {
+    if (!adminAuth.isAdmin(req, checkAdmin)) return sendJson(res, 401, { error: 'sign in required' });
+    if (!rateLimit(req, 'admin', 300, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const result = await community.handleAdmin(db, req.method, url, params, () => readJson(req));
+      if (result) return sendJson(res, result.status, result.body);
+      return sendJson(res, 404, { error: 'Not Found' });
+    } catch (err) {
+      console.error('[admin]', err);
+      return sendJson(res, 500, { error: 'admin request failed' });
+    }
+  }
+
+  // ---------- Announcements, feedback and feature votes (app) ----------
+  if (['/announcements', '/feedback', '/ideas', '/ideas/vote'].includes(url)) {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    try {
+      let result = null;
+      if (url === '/announcements' && req.method === 'GET') {
+        if (!rateLimit(req, 'ann', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        result = await community.appAnnouncements(db, params);
+      } else if (url === '/feedback' && req.method === 'POST') {
+        if (!rateLimit(req, 'feedback', 6, 60 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        result = await community.submitFeedback(db, await readJson(req));
+      } else if (url === '/ideas' && req.method === 'GET') {
+        if (!rateLimit(req, 'ideas', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        result = await community.appIdeas(db, params);
+      } else if (url === '/ideas/vote' && req.method === 'POST') {
+        if (!rateLimit(req, 'vote', 40, 60 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+        result = await community.toggleVote(db, await readJson(req));
+      }
+      if (result) return sendJson(res, result.status, result.body);
+      return sendJson(res, 405, { error: 'method not allowed' });
+    } catch (err) {
+      console.error('[community]', err);
+      return sendJson(res, 500, { error: 'request failed' });
     }
   }
 
