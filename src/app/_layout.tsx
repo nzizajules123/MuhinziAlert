@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { InstallAppToast } from '@/components/muhinzi/InstallAppToast';
 import { OfflineQueueRunner } from '@/components/muhinzi/OfflineQueueRunner';
 import { WeatherNotificationCard } from '@/components/muhinzi/WeatherNotificationCard';
 import { AppProvider, useApp } from '@/context/AppContext';
@@ -81,6 +82,7 @@ function ThemedStack() {
       </Stack>
       <WeatherNotificationCard />
       <OfflineQueueRunner />
+      <InstallAppToast />
     </>
   );
 }
