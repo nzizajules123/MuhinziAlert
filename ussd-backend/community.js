@@ -328,4 +328,4 @@ async function handleAdmin(db, method, url, params, readJson) {
   return null;
 }
 
-module.exports = { appAnnouncements, submitFeedback, appIdeas, toggleVote, handleAdmin, APP_LINKS };
+module.exports = { appAnnouncements, submitFeedback, appIdeas, toggleVote, handleAdmin, overview, APP_LINKS };

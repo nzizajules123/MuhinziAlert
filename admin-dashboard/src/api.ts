@@ -115,3 +115,9 @@ export interface Idea {
   votes: number
   createdAt: string
 }
+
+/** AI translation (server-side Gemini): returns the text in all three languages. */
+export async function translateText(from: Lang, text: string): Promise<Localized> {
+  const res = await request<{ translations: { t: Localized } }>('POST', '/admin/ai/translate', { from, texts: { t: text } })
+  return res.translations.t
+}

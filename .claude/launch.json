@@ -62,6 +62,23 @@
         "--strictPort"
       ],
       "port": 4174
+    },
+    {
+      "name": "admin-dashboard-test-copy",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "admin-dashboard",
+        "vite",
+        "preview",
+        "admin-dashboard",
+        "--outDir",
+        "C:/Users/PC/AppData/Local/Temp/claude/s/137036930156/scratchpad/admin-local-dist",
+        "--port",
+        "4175",
+        "--strictPort"
+      ],
+      "port": 4175
     }
   ]
 }

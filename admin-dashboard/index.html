@@ -13,6 +13,13 @@
     <title>MuhinziAlert Admin</title>
   </head>
   <body class="bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
+    <script>
+      // Theme before React loads (same rule as src/theme.ts)
+      try {
+        var p = localStorage.getItem('muhinzi_admin_theme') || 'system'
+        if (p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
