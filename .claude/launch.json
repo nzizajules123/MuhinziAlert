@@ -47,6 +47,21 @@
         "VITE_API_URL": "http://localhost:4100"
       },
       "port": 5174
+    },
+    {
+      "name": "admin-dashboard-build",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "admin-dashboard",
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4174",
+        "--strictPort"
+      ],
+      "port": 4174
     }
   ]
 }

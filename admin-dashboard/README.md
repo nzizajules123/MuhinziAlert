@@ -39,3 +39,13 @@ It is a static site (`npm run build` → `dist/`), so any static host works. For
 3. Optional: add `VITE_API_URL` if the backend URL ever changes.
 
 The page asks search engines not to index it, and every data request needs the admin sign-in.
+
+## Install it as an app
+
+The dashboard is an installable web app (`public/manifest.webmanifest` + `public/sw.js`).
+Once it is online over HTTPS:
+
+- **Chrome / Edge (computer or Android):** a banner "Install the MuhinziAlert Admin app" appears at the bottom; tap **Install**. You can also use the install icon in the address bar. It then opens in its own window from the desktop, Start menu or home screen, with shortcuts to *New announcement* and *Feedback*.
+- **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
+
+"Not now" hides the banner for 14 days. The service worker keeps the app's own files for weak connections, but never caches admin data: farmers' totals, feedback and announcements always come fresh from the server. If you change the files listed in `SHELL` in `sw.js`, bump `CACHE` (e.g. `muhinzi-admin-v2`).
