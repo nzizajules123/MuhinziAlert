@@ -15,6 +15,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { API_URL } from './api'
+import { InstallApkButton } from './ApkInstallToast'
 import { useTheme, type ThemePref } from './theme'
 
 export interface NavItem {
@@ -263,7 +264,8 @@ export function Shell({
         <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-white">
           <Sprout size={16} />
         </span>
-        <span className="truncate text-sm font-bold">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
+        <InstallApkButton compact />
       </div>
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -290,7 +292,10 @@ export function Shell({
               <h1 className="text-[28px] leading-tight font-extrabold tracking-tight">{title}</h1>
               <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{subtitle}</p>
             </div>
-            <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-300 dark:ring-white/10">{today}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <InstallApkButton />
+              <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-300 dark:ring-white/10">{today}</span>
+            </div>
           </header>
           {children}
         </main>

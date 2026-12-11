@@ -2,6 +2,7 @@ import { LayoutDashboard, Lightbulb, Megaphone, MessageSquareHeart, type LucideI
 import { useEffect, useState, type ComponentType } from 'react'
 
 import { api, clearToken, getToken, setSignedOutHandler, type Overview } from './api'
+import { ApkInstallToast } from './ApkInstallToast'
 import { InstallBanner } from './InstallBanner'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
 import { FeedbackPage } from './pages/FeedbackPage'
@@ -59,6 +60,7 @@ export default function App() {
   if (!signedIn)
     return (
       <>
+        <ApkInstallToast />
         <Login onSignedIn={() => setSignedIn(true)} />
         <InstallBanner />
       </>
@@ -79,6 +81,7 @@ export default function App() {
 
   return (
     <>
+      <ApkInstallToast />
       <Shell items={items} page={current.id} title={current.label} subtitle={current.subtitle} onSignOut={signOut}>
         <current.Component key={current.id} />
       </Shell>
