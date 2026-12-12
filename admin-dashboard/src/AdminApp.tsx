@@ -1,4 +1,4 @@
-import { LayoutDashboard, Lightbulb, Megaphone, MessageSquareHeart, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Lightbulb, Megaphone, MessageSquareHeart, Store, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
 
 import { api, clearToken, getToken, setSignedOutHandler, type Overview } from './api'
@@ -9,12 +9,14 @@ import { FeedbackPage } from './pages/FeedbackPage'
 import { IdeasPage } from './pages/IdeasPage'
 import { Login } from './pages/Login'
 import { OverviewPage } from './pages/OverviewPage'
+import { PricesPage } from './pages/PricesPage'
 import { Shell, type NavItem } from './Shell'
 
-type PageId = 'overview' | 'announcements' | 'feedback' | 'ideas'
+type PageId = 'overview' | 'prices' | 'announcements' | 'feedback' | 'ideas'
 
 const PAGES: { id: PageId; label: string; group: string; icon: LucideIcon; Component: ComponentType; subtitle: string }[] = [
   { id: 'overview', label: 'Overview', group: 'Insights', icon: LayoutDashboard, Component: OverviewPage, subtitle: 'How farmers are using MuhinziAlert right now' },
+  { id: 'prices', label: 'Product prices', group: 'Insights', icon: Store, Component: PricesPage, subtitle: 'Retail RWF/kg crop prices across Rwandan markets' },
   { id: 'feedback', label: 'Feedback', group: 'Listen', icon: MessageSquareHeart, Component: FeedbackPage, subtitle: 'What farmers tell you from the app' },
   { id: 'ideas', label: 'Feature ideas', group: 'Listen', icon: Lightbulb, Component: IdeasPage, subtitle: 'Let farmers vote for what to build next' },
   { id: 'announcements', label: 'Announcements', group: 'Reach out', icon: Megaphone, Component: AnnouncementsPage, subtitle: 'Send news and notifications to farmers' },

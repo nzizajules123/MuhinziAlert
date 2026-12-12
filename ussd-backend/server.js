@@ -320,6 +320,19 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 500, { error: 'AI request failed' });
       }
     }
+    if (url === '/admin/prices' && req.method === 'GET') {
+      try {
+        const district = String(params.get('district') || '').trim().slice(0, 40);
+        const cropsParam = String(params.get('crops') || '').trim();
+        const crops = cropsParam
+          ? cropsParam.split(',').map((c) => c.trim()).filter(Boolean).slice(0, 12)
+          : Object.keys(marketPrices.CROPS);
+        return sendJson(res, 200, await marketPrices.getPrices({ district, crops }));
+      } catch (err) {
+        console.error('[admin prices]', err);
+        return sendJson(res, 503, { error: 'market prices unavailable right now' });
+      }
+    }
     try {
       const result = await community.handleAdmin(db, req.method, url, params, () => readJson(req));
       if (result) return sendJson(res, result.status, result.body);

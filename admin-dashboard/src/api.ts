@@ -116,6 +116,35 @@ export interface Idea {
   createdAt: string
 }
 
+export interface MarketPriceEntry {
+  market: string
+  district: string
+  distanceKm: number | null
+  latest: { month: string; price: number }
+  avg12: number
+  min12: number
+  max12: number
+  change3m: number | null
+  series: { month: string; price: number }[]
+}
+
+export interface CropMarketPrice {
+  crop: string
+  unit?: string
+  currency?: string
+  markets: MarketPriceEntry[]
+  national: { month: string; median: number; markets: number } | null
+  level: 'high' | 'low' | 'normal' | 'unknown'
+  bestMonth: number | null
+}
+
+export interface MarketPricesResponse {
+  source: string
+  dataAsOf: string
+  district: string
+  crops: CropMarketPrice[]
+}
+
 /** AI translation (server-side Gemini): returns the text in all three languages. */
 export async function translateText(from: Lang, text: string): Promise<Localized> {
   const res = await request<{ translations: { t: Localized } }>('POST', '/admin/ai/translate', { from, texts: { t: text } })
