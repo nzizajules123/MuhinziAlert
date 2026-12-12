@@ -218,7 +218,7 @@ export function HowItWorksPage() {
               </span>
               <div>
                 <p className="text-xs font-bold text-emerald-700 uppercase">When you have internet</p>
-                <h3 className="text-base font-extrabold text-stone-900">Instant Firebase Push Alerts</h3>
+                <h3 className="text-base font-extrabold text-stone-900">Instant Phone Notifications</h3>
               </div>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-stone-600">

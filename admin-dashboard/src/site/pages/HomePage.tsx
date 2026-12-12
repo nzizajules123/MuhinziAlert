@@ -164,7 +164,7 @@ export function HomePage() {
                 <CheckCircle2 size={16} className="shrink-0 text-lime-400" /> Works offline with saved forecasts &amp; diary
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 size={16} className="shrink-0 text-lime-400" /> Free Firebase push alerts + optional SMS backup
+                <CheckCircle2 size={16} className="shrink-0 text-lime-400" /> Free instant phone alerts + optional SMS backup
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 size={16} className="shrink-0 text-lime-400" /> Updates cleanly over older versions

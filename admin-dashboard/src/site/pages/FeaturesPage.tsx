@@ -23,7 +23,7 @@ const COMPARE = [
   { name: 'AI plant doctor (sick-leaf photo scan)', app: true, ussd: false },
   { name: 'Farm diary, calendar & input calculator', app: true, ussd: false },
   { name: 'WFP crop market prices & disease alerts near you', app: true, ussd: false },
-  { name: 'Free instant Firebase push notifications', app: true, ussd: false },
+  { name: 'Free instant phone notifications', app: true, ussd: false },
 ]
 
 export function FeaturesPage() {
