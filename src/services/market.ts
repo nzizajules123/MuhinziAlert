@@ -40,6 +40,31 @@ export interface MarketPrices {
 
 const CACHE_KEY = 'muhinzi_market_prices_v1';
 
+/** In-memory mirror of the latest market prices so AI context can read them synchronously. */
+let memoryPrices: MarketPrices | null = null;
+
+AsyncStorage.getItem(CACHE_KEY)
+  .then((raw) => {
+    if (raw && !memoryPrices) {
+      const parsed = JSON.parse(raw) as { data?: MarketPrices };
+      if (parsed?.data) memoryPrices = parsed.data;
+    }
+  })
+  .catch(() => undefined);
+
+export function getCachedMarketPrices(): MarketPrices | null {
+  return memoryPrices;
+}
+
+export function getCachedCropMarketPrice(crop: string): { price: number; market?: string } | null {
+  const row = memoryPrices?.crops.find((c) => c.crop === crop);
+  if (!row) return null;
+  const top = row.markets[0];
+  if (top?.latest?.price) return { price: top.latest.price, market: top.market };
+  if (row.national?.median) return { price: row.national.median };
+  return null;
+}
+
 /** Crops the price data covers (app crop ids). */
 export const MARKET_CROPS = ['maize', 'beans', 'irish_potatoes', 'cassava', 'sorghum', 'rice', 'bananas', 'cabbage'];
 
@@ -50,6 +75,7 @@ export async function fetchMarketPrices(
   const q = new URLSearchParams({ district, crops: crops.join(',') }).toString();
   const data = await backendJson<MarketPrices>(`/market/prices?${q}`, undefined, 45000);
   if (data && Array.isArray(data.crops)) {
+    memoryPrices = data;
     const savedAt = new Date().toISOString();
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ data, savedAt })).catch(() => undefined);
     return { data, savedAt, fromCache: false };
@@ -58,6 +84,7 @@ export async function fetchMarketPrices(
     const raw = await AsyncStorage.getItem(CACHE_KEY);
     if (raw) {
       const cached = JSON.parse(raw) as { data: MarketPrices; savedAt: string };
+      memoryPrices = cached.data;
       return { data: cached.data, savedAt: cached.savedAt, fromCache: true };
     }
   } catch {

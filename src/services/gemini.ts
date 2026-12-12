@@ -1,6 +1,13 @@
 import { getCropDisplayName } from '@/constants/i18n';
 import { backendFetch, isBackendConfigured } from '@/services/backend';
 import { computeFarmTelemetry } from '@/services/climateIntelligence';
+import {
+  calculateInputs,
+  estimateCropEconomics,
+  formatFarmSizeLabel,
+  priceStore,
+} from '@/services/inputCalculator';
+import { getCachedCropMarketPrice } from '@/services/market';
 import { ChatMessage, FarmProfile, WeatherData } from '@/types/app';
 
 // Verified live Gemini models with automatic failover on transient 503 spikes
@@ -52,12 +59,43 @@ export function buildRichSystemContext(profile: FarmProfile, weather: WeatherDat
     .map((c) => getCropDisplayName(c, profile.language))
     .join(', ');
 
+  const farmSizeLabel = formatFarmSizeLabel(profile.farmSize, profile.farmSizeUnit);
+  const inputPrices = priceStore.get();
+  const cropFinanceLines =
+    profile.farmSize && profile.farmSize > 0
+      ? profile.crops
+          .slice(0, 4)
+          .map((cropId) => {
+            const unit = profile.farmSizeUnit || 'are';
+            const inputs = calculateInputs(cropId, profile.farmSize!, unit, inputPrices);
+            const live = getCachedCropMarketPrice(cropId);
+            const econ = estimateCropEconomics(cropId, profile.farmSize!, unit, inputPrices, live?.price);
+            if (!inputs || !econ) return null;
+            const inputSummary = inputs.lines
+              .map((l) => `${l.id}=${l.quantity}${l.unit === 'kg' ? 'kg' : ' cuttings'} (${l.cost} RWF)`)
+              .join(', ');
+            const marketTag = live?.market ? `${econ.marketPricePerKg} RWF/kg at ${live.market}` : `~${econ.marketPricePerKg} RWF/kg`;
+            return (
+              `${getCropDisplayName(cropId, 'en')}: inputs[${inputSummary}], ` +
+              `plantingBudget=${econ.plantingCost} RWF, expectedHarvest=${econ.expectedYieldKg}kg, ` +
+              `marketPrice=${marketTag}, estRevenue=${econ.estimatedRevenue} RWF, estProfit=${econ.estimatedProfit} RWF`
+            );
+          })
+          .filter(Boolean)
+          .join(' | ')
+      : '';
+
   return (
     `You are MuhinziAlert AI, an advanced, friendly agronomy, climate, and smart-farming advisor for Rwandan farmers. ` +
-    `Always respond in ${languageName}. Give clear, practical, structured advice tailored to the farmer's exact microclimate and crops. ` +
+    `Always respond in ${languageName}. Give clear, practical, structured advice tailored to the farmer's exact microclimate, farm size, and crops. ` +
     `Keep answers concise (3–5 sentences or short bullet points) and easy to understand or listen to aloud. ` +
     `FARMER PROFILE: Province=${profile.province}, District=${profile.district}, Sector=${profile.sector}, Cell=${profile.cell || ''}, Village=${profile.village || ''}. ` +
     `Crops grown=${readableCrops}. ` +
+    (farmSizeLabel ? `Farm size=${farmSizeLabel}. ` : '') +
+    (cropFinanceLines
+      ? `FARM BUDGET & MARKET ESTIMATES (for ${farmSizeLabel}): ${cropFinanceLines}. ` +
+        `Use these exact RWF figures when helping the farmer plan tasks, estimate planting money needed, input quantities, expected harvest, or market revenue. `
+      : '') +
     `CLIMATE & AGRO-ECOLOGICAL ZONE: ${telemetry.zone.name.en} (${telemetry.zone.altitude}), Soil=${telemetry.zone.soilType.en}, ` +
     `Current Rwanda Season=${telemetry.seasonName}, Soil Moisture=${telemetry.soilMoistureLabel} (${telemetry.cumulativeRainMm}mm 7-day rain), ` +
     `Disease/Blight Risk=${telemetry.diseaseRiskLabel}, Planting Readiness Score=${telemetry.plantingScore}/100. ` +

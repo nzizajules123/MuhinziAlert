@@ -1,5 +1,6 @@
-import { Calculator, Pencil } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { Calculator, Pencil, Sparkles, TrendingUp } from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,7 +12,52 @@ import { fill, ToolsText, tt } from '@/constants/toolsText';
 import { useApp } from '@/context/AppContext';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 import { AreaUnit, formatRwf } from '@/services/farmDiary';
-import { CALCULATOR_CROPS, calculateInputs, InputLine, priceKey, setPrice, usePrices } from '@/services/inputCalculator';
+import {
+  CALCULATOR_CROPS,
+  calculateInputs,
+  estimateCropEconomics,
+  InputLine,
+  priceKey,
+  setPrice,
+  usePrices,
+} from '@/services/inputCalculator';
+import { fetchMarketPrices, getCachedCropMarketPrice } from '@/services/market';
+
+const PROFIT_COPY = {
+  en: {
+    heading: 'Expected harvest & market profit',
+    yieldLabel: 'Expected harvest',
+    marketPrice: 'Market price',
+    liveAt: 'Live ·',
+    estPrice: 'Typical Rwanda price',
+    revenue: 'Est. harvest value',
+    plantingCost: 'Planting cost',
+    netProfit: 'Est. net profit',
+    askAi: 'Ask AI to plan planting & budget',
+  },
+  rw: {
+    heading: 'Umusaruro n’inyungu ku isoko',
+    yieldLabel: 'Umusaruro uteganyijwe',
+    marketPrice: 'Igiciro ku isoko',
+    liveAt: 'Isoko ·',
+    estPrice: 'Igiciro gisanzwe mu Rwanda',
+    revenue: 'Agaciro k’umusaruro',
+    plantingCost: 'Amafaranga yo guhinga',
+    netProfit: 'Inyungu iteganyijwe',
+    askAi: 'Baza AI itegure guhinga n’ingengo y’imari',
+  },
+  fr: {
+    heading: 'Récolte et profit estimés',
+    yieldLabel: 'Récolte attendue',
+    marketPrice: 'Prix du marché',
+    liveAt: 'Marché ·',
+    estPrice: 'Prix moyen au Rwanda',
+    revenue: 'Valeur estimée',
+    plantingCost: 'Coût de plantation',
+    netProfit: 'Profit net estimé',
+    askAi: 'Demander à l’IA un plan et budget',
+  },
+} as const;
 
 const UNITS: { id: AreaUnit; label: string }[] = [
   { id: 'm2', label: 'm²' },
@@ -30,9 +76,11 @@ export default function CalculatorScreen() {
   const Colors = useColors();
   const ts = useToolStyles();
   const styles = useStyles();
+  const router = useRouter();
   const { profile } = useApp();
   const lang = profile.language;
   const text = tt(lang);
+  const pCopy = PROFIT_COPY[lang] || PROFIT_COPY.en;
   const prices = usePrices();
 
   const crops = useMemo(
@@ -40,13 +88,41 @@ export default function CalculatorScreen() {
     [profile.crops]
   );
   const [crop, setCrop] = useState(crops[0]);
-  const [size, setSize] = useState('');
-  const [unit, setUnit] = useState<AreaUnit>('are');
+  const [size, setSize] = useState(() => (profile.farmSize && profile.farmSize > 0 ? String(profile.farmSize) : ''));
+  const [unit, setUnit] = useState<AreaUnit>(() => profile.farmSizeUnit || 'are');
   const [editing, setEditing] = useState<InputLine | null>(null);
   const [priceText, setPriceText] = useState('');
+  const [marketInfo, setMarketInfo] = useState<{ price: number; market?: string } | null>(() =>
+    getCachedCropMarketPrice(crops[0])
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchMarketPrices(profile.district, [crop])
+      .then((res) => {
+        if (!active) return;
+        const row = res.data?.crops.find((c) => c.crop === crop);
+        const top = row?.markets[0];
+        if (top?.latest?.price) {
+          setMarketInfo({ price: top.latest.price, market: top.market });
+        } else if (row?.national?.median) {
+          setMarketInfo({ price: row.national.median });
+        } else {
+          setMarketInfo(getCachedCropMarketPrice(crop));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [profile.district, crop]);
 
   const sizeNum = parseAmount(size);
   const result = useMemo(() => calculateInputs(crop, sizeNum, unit, prices), [crop, sizeNum, unit, prices]);
+  const economics = useMemo(
+    () => estimateCropEconomics(crop, sizeNum, unit, prices, marketInfo?.price),
+    [crop, sizeNum, unit, prices, marketInfo]
+  );
 
   const timingText = (line: InputLine) =>
     line.timing === 'topDress' ? text.t_topDress : line.timing === 'beforePlanting' ? text.t_beforePlanting : text.t_planting;
@@ -117,6 +193,59 @@ export default function CalculatorScreen() {
               </View>
             </Card>
             <Text style={ts.small}>✏️ {text.tapToEditPrice}</Text>
+
+            {economics && (
+              <>
+                <Text style={ts.h2}>{pCopy.heading}</Text>
+                <Card padded={false}>
+                  <View style={styles.line}>
+                    <View style={ts.flex}>
+                      <Text style={ts.h3}>{pCopy.yieldLabel}</Text>
+                      <Text style={ts.small}>
+                        {marketInfo?.market ? `${pCopy.liveAt} ${marketInfo.market}` : pCopy.estPrice}
+                      </Text>
+                    </View>
+                    <View style={styles.profitRight}>
+                      <Text style={styles.cost}>{formatQty(economics.expectedYieldKg)} kg</Text>
+                      <Text style={ts.small}>@ {formatRwf(economics.marketPricePerKg)}/kg</Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.line, styles.lineDivider]}>
+                    <Text style={[ts.h3, ts.flex]}>{pCopy.revenue}</Text>
+                    <Text style={styles.cost}>{formatRwf(economics.estimatedRevenue)}</Text>
+                  </View>
+
+                  <View style={[styles.line, styles.lineDivider]}>
+                    <Text style={[ts.muted, ts.flex]}>{pCopy.plantingCost}</Text>
+                    <Text style={ts.muted}>- {formatRwf(economics.plantingCost)}</Text>
+                  </View>
+
+                  <View style={[styles.line, styles.lineDivider, styles.totalLine]}>
+                    <View style={styles.profitTitleRow}>
+                      <TrendingUp size={18} color={Colors.primary} strokeWidth={2.4} />
+                      <Text style={ts.h3}>{pCopy.netProfit}</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.total,
+                        economics.estimatedProfit < 0 && { color: Colors.danger },
+                      ]}>
+                      {economics.estimatedProfit >= 0 ? '+' : ''}
+                      {formatRwf(economics.estimatedProfit)}
+                    </Text>
+                  </View>
+                </Card>
+
+                <Pressable
+                  onPress={() => router.push('/advisor')}
+                  style={({ pressed }) => [styles.aiPlanBtn, pressed && styles.pressed]}
+                  accessibilityRole="button">
+                  <Sparkles size={17} color={Colors.textWhite} strokeWidth={2.3} />
+                  <Text style={styles.aiPlanBtnText}>{pCopy.askAi}</Text>
+                </Pressable>
+              </>
+            )}
           </>
         )}
 
@@ -147,5 +276,18 @@ const useStyles = makeStyles((Colors) =>
     unitPrice: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     totalLine: { backgroundColor: Colors.mintSoft, borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
     total: { fontSize: 19, fontWeight: '800', color: Colors.primary },
+    profitRight: { alignItems: 'flex-end' },
+    profitTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    aiPlanBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: Colors.primary,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: Radius.lg,
+    },
+    aiPlanBtnText: { color: Colors.textWhite, fontSize: 14, fontWeight: '800' },
   })
 );

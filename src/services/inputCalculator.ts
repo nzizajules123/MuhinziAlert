@@ -19,18 +19,32 @@ export interface CropRates {
   npk?: number;
   /** Compost or farmyard manure, kg per hectare */
   manure: number;
+  /** Typical Rwanda smallholder harvest yield, kg per hectare */
+  yieldKgPerHa: number;
   spacing: string;
 }
 
 export const CROP_RATES: Record<string, CropRates> = {
-  maize: { seed: 25, seedUnit: 'kg', dap: 100, urea: 100, manure: 10000, spacing: '75 x 25 cm' },
-  beans: { seed: 100, seedUnit: 'kg', dap: 100, manure: 5000, spacing: '40 x 10 cm' },
-  irish_potatoes: { seed: 2000, seedUnit: 'kg', npk: 300, manure: 10000, spacing: '70 x 30 cm' },
-  cassava: { seed: 10000, seedUnit: 'cuttings', npk: 100, manure: 5000, spacing: '1 x 1 m' },
-  sorghum: { seed: 10, seedUnit: 'kg', dap: 50, urea: 50, manure: 5000, spacing: '60 x 20 cm' },
-  soybean: { seed: 70, seedUnit: 'kg', dap: 100, manure: 5000, spacing: '40 x 5 cm' },
-  wheat: { seed: 120, seedUnit: 'kg', dap: 100, urea: 50, manure: 5000, spacing: '20 cm rows' },
-  rice: { seed: 40, seedUnit: 'kg', npk: 200, urea: 100, manure: 5000, spacing: '20 x 20 cm' },
+  maize: { seed: 25, seedUnit: 'kg', dap: 100, urea: 100, manure: 10000, yieldKgPerHa: 3500, spacing: '75 x 25 cm' },
+  beans: { seed: 100, seedUnit: 'kg', dap: 100, manure: 5000, yieldKgPerHa: 1400, spacing: '40 x 10 cm' },
+  irish_potatoes: { seed: 2000, seedUnit: 'kg', npk: 300, manure: 10000, yieldKgPerHa: 15000, spacing: '70 x 30 cm' },
+  cassava: { seed: 10000, seedUnit: 'cuttings', npk: 100, manure: 5000, yieldKgPerHa: 14000, spacing: '1 x 1 m' },
+  sorghum: { seed: 10, seedUnit: 'kg', dap: 50, urea: 50, manure: 5000, yieldKgPerHa: 1800, spacing: '60 x 20 cm' },
+  soybean: { seed: 70, seedUnit: 'kg', dap: 100, manure: 5000, yieldKgPerHa: 1200, spacing: '40 x 5 cm' },
+  wheat: { seed: 120, seedUnit: 'kg', dap: 100, urea: 50, manure: 5000, yieldKgPerHa: 2200, spacing: '20 cm rows' },
+  rice: { seed: 40, seedUnit: 'kg', npk: 200, urea: 100, manure: 5000, yieldKgPerHa: 4500, spacing: '20 x 20 cm' },
+};
+
+/** Fallback retail market prices (RWF/kg) used only when live market prices are not cached yet. */
+export const DEFAULT_MARKET_PRICES_RWF: Record<string, number> = {
+  maize: 450,
+  beans: 950,
+  irish_potatoes: 420,
+  cassava: 350,
+  sorghum: 500,
+  soybean: 1100,
+  wheat: 650,
+  rice: 1200,
 };
 
 export const CALCULATOR_CROPS = Object.keys(CROP_RATES);
@@ -107,4 +121,46 @@ export function calculateInputs(crop: string, size: number, unit: AreaUnit, pric
   add('npk', rates.npk, 'planting');
   add('urea', rates.urea, 'topDress');
   return { ha, rates, lines, total: lines.reduce((sum, l) => sum + l.cost, 0) };
+}
+
+export interface CropEconomics {
+  ha: number;
+  plantingCost: number;
+  expectedYieldKg: number;
+  marketPricePerKg: number;
+  isLiveMarketPrice: boolean;
+  estimatedRevenue: number;
+  estimatedProfit: number;
+}
+
+export function estimateCropEconomics(
+  crop: string,
+  size: number,
+  unit: AreaUnit,
+  prices: Record<string, number>,
+  liveMarketPricePerKg?: number | null
+): CropEconomics | null {
+  const inputs = calculateInputs(crop, size, unit, prices);
+  if (!inputs) return null;
+  const expectedYieldKg = Math.max(1, Math.round(inputs.rates.yieldKgPerHa * inputs.ha));
+  const hasLive = typeof liveMarketPricePerKg === 'number' && liveMarketPricePerKg > 0;
+  const marketPricePerKg = hasLive ? Math.round(liveMarketPricePerKg) : (DEFAULT_MARKET_PRICES_RWF[crop] ?? 500);
+  const estimatedRevenue = expectedYieldKg * marketPricePerKg;
+  return {
+    ha: inputs.ha,
+    plantingCost: inputs.total,
+    expectedYieldKg,
+    marketPricePerKg,
+    isLiveMarketPrice: hasLive,
+    estimatedRevenue,
+    estimatedProfit: estimatedRevenue - inputs.total,
+  };
+}
+
+export function formatFarmSizeLabel(size?: number, unit: AreaUnit = 'are'): string {
+  if (!size || !(size > 0)) return '';
+  const unitText = unit === 'm2' ? 'm²' : unit;
+  const ha = areaToHa(size, unit);
+  const haRounded = Math.round(ha * 100) / 100;
+  return unit === 'ha' ? `${size} ha` : `${size} ${unitText} (${haRounded} ha)`;
 }

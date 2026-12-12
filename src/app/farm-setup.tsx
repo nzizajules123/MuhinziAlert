@@ -7,6 +7,7 @@ import {
   Flower2,
   Leaf,
   Plus,
+  Ruler,
   Wheat,
   X,
 } from 'lucide-react-native';
@@ -25,6 +26,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SelectModal } from '@/components/muhinzi/SelectModal';
 import { getCropDisplayName, t } from '@/constants/i18n';
 import { useApp } from '@/context/AppContext';
+import { AreaUnit, formatRwf } from '@/services/farmDiary';
+import { calculateInputs, usePrices } from '@/services/inputCalculator';
 import {
   getCellsByLocation,
   getDistrictsByProvince,
@@ -44,6 +47,41 @@ const CROP_ITEMS: { id: PresetCropId; icon: 'wheat' | 'leaf' | 'potato' | 'cassa
 ];
 const PRESET_IDS = new Set<string>(CROP_ITEMS.map((c) => c.id));
 
+const AREA_UNITS: { id: AreaUnit; label: string }[] = [
+  { id: 'are', label: 'are' },
+  { id: 'ha', label: 'ha' },
+  { id: 'm2', label: 'm²' },
+];
+
+const SIZE_PRESETS: { label: string; size: string; unit: AreaUnit }[] = [
+  { label: '5 are', size: '5', unit: 'are' },
+  { label: '10 are', size: '10', unit: 'are' },
+  { label: '25 are', size: '25', unit: 'are' },
+  { label: '0.5 ha', size: '0.5', unit: 'ha' },
+  { label: '1 ha', size: '1', unit: 'ha' },
+];
+
+const SIZE_COPY = {
+  en: {
+    heading: 'Farm size',
+    subtitle: 'Helps AI calculate seeds, fertilizer, planting budget & expected harvest.',
+    placeholder: 'e.g. 10',
+    estPrefix: 'Est. planting budget for',
+  },
+  rw: {
+    heading: 'Ubuso bw’umurima',
+    subtitle: 'Bifasha AI kubara imbuto, ifumbire, amafaranga yo guhinga n’umusaruro.',
+    placeholder: 'urugero: 10',
+    estPrefix: 'Ikigereranyo cy’amafaranga kuri',
+  },
+  fr: {
+    heading: 'Taille du champ',
+    subtitle: 'Aide l’IA à calculer les semences, l’engrais, le budget et la récolte.',
+    placeholder: 'ex. 10',
+    estPrefix: 'Budget estimé pour',
+  },
+} as const;
+
 export default function FarmSetupScreen() {
   const Colors = useColors();
   const styles = useStyles();
@@ -60,6 +98,11 @@ export default function FarmSetupScreen() {
     profile.crops.length > 0 ? profile.crops : ['maize', 'beans']
   );
   const [customCropInput, setCustomCropInput] = useState('');
+  const [farmSizeText, setFarmSizeText] = useState(
+    profile.farmSize && profile.farmSize > 0 ? String(profile.farmSize) : '10'
+  );
+  const [farmSizeUnit, setFarmSizeUnit] = useState<AreaUnit>(profile.farmSizeUnit || 'are');
+  const inputPrices = usePrices();
   const [pickerType, setPickerType] = useState<
     'province' | 'district' | 'sector' | 'cell' | 'village' | null
   >(null);
@@ -156,6 +199,20 @@ export default function FarmSetupScreen() {
     });
   };
 
+  const parsedFarmSize = useMemo(() => {
+    const n = Number(farmSizeText.replace(',', '.').trim());
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  }, [farmSizeText]);
+
+  const primaryBudget = useMemo(() => {
+    const first = selectedCrops[0];
+    if (!first || !parsedFarmSize) return null;
+    const calc = calculateInputs(first, parsedFarmSize, farmSizeUnit, inputPrices);
+    return calc ? { crop: first, total: calc.total } : null;
+  }, [selectedCrops, parsedFarmSize, farmSizeUnit, inputPrices]);
+
+  const sizeCopy = SIZE_COPY[profile.language] || SIZE_COPY.en;
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -166,6 +223,8 @@ export default function FarmSetupScreen() {
         cell,
         village,
         crops: selectedCrops,
+        farmSize: parsedFarmSize,
+        farmSizeUnit: parsedFarmSize ? farmSizeUnit : undefined,
       });
       router.replace('/(tabs)');
     } finally {
@@ -340,6 +399,73 @@ export default function FarmSetupScreen() {
                   </Pressable>
                 </View>
               ))}
+            </View>
+          )}
+        </View>
+
+        {/* Farm Size Card (powers AI task planning, input budget & market profit estimates) */}
+        <View style={styles.sizeCard}>
+          <View style={styles.sizeHeader}>
+            <View style={styles.sizeIconBox}>
+              <Ruler size={18} color={Colors.primary} strokeWidth={2.3} />
+            </View>
+            <View style={styles.sizeHeaderText}>
+              <Text style={styles.customCropLabel}>{sizeCopy.heading}</Text>
+              <Text style={styles.sizeSub}>{sizeCopy.subtitle}</Text>
+            </View>
+          </View>
+
+          <View style={styles.sizeInputRow}>
+            <TextInput
+              value={farmSizeText}
+              onChangeText={setFarmSizeText}
+              placeholder={sizeCopy.placeholder}
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="decimal-pad"
+              style={[styles.customInput, styles.sizeInput]}
+            />
+            <View style={styles.unitGroup}>
+              {AREA_UNITS.map((u) => {
+                const active = farmSizeUnit === u.id;
+                return (
+                  <Pressable
+                    key={u.id}
+                    onPress={() => setFarmSizeUnit(u.id)}
+                    style={[styles.unitBtn, active && styles.unitBtnActive]}>
+                    <Text style={[styles.unitBtnText, active && styles.unitBtnTextActive]}>
+                      {u.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.presetRow}>
+            {SIZE_PRESETS.map((p) => {
+              const active = farmSizeText === p.size && farmSizeUnit === p.unit;
+              return (
+                <Pressable
+                  key={p.label}
+                  onPress={() => {
+                    setFarmSizeText(p.size);
+                    setFarmSizeUnit(p.unit);
+                  }}
+                  style={[styles.presetChip, active && styles.presetChipActive]}>
+                  <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                    {p.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {primaryBudget && (
+            <View style={styles.budgetHint}>
+              <Text style={styles.budgetHintText}>
+                {sizeCopy.estPrefix} {getCropDisplayName(primaryBudget.crop, profile.language)}:{' '}
+                <Text style={styles.budgetHintAmount}>{formatRwf(primaryBudget.total)}</Text>
+              </Text>
             </View>
           )}
         </View>
@@ -627,6 +753,108 @@ const useStyles = makeStyles((Colors) =>
     fontSize: 13,
     fontWeight: '700',
     color: Colors.primaryDark,
+  },
+  sizeCard: {
+    marginTop: 14,
+    backgroundColor: Colors.card,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 12,
+  },
+  sizeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sizeIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sizeHeaderText: {
+    flex: 1,
+  },
+  sizeSub: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  sizeInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sizeInput: {
+    flex: 1,
+  },
+  unitGroup: {
+    flexDirection: 'row',
+    backgroundColor: Colors.cardSubtle,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  unitBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  unitBtnActive: {
+    backgroundColor: Colors.primary,
+  },
+  unitBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  unitBtnTextActive: {
+    color: Colors.textWhite,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  presetChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: Colors.cardSubtle,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  presetChipActive: {
+    backgroundColor: Colors.mintSoft,
+    borderColor: Colors.primary,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  presetChipTextActive: {
+    color: Colors.primaryDark,
+  },
+  budgetHint: {
+    backgroundColor: Colors.mintSoft,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  budgetHintText: {
+    fontSize: 12,
+    color: Colors.primaryDark,
+    fontWeight: '600',
+  },
+  budgetHintAmount: {
+    fontWeight: '800',
+    color: Colors.primary,
   },
   footer: {
     paddingHorizontal: 18,

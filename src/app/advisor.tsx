@@ -53,6 +53,7 @@ import { useOnline } from '@/services/connectivity';
 import { setExpertCase } from '@/services/expert';
 import { formatDayLabel } from '@/services/farmTasks';
 import { FollowUp, followUpStore } from '@/services/followUps';
+import { fetchMarketPrices } from '@/services/market';
 import { buildMeteoExplanation, getClimateSmartIdeas } from '@/services/gemini';
 import { enqueue, onQueueResult } from '@/services/offlineQueue';
 import { pickPlantPhoto } from '@/services/plantDoctor';
@@ -177,6 +178,12 @@ export default function AdvisorScreen() {
       active = false;
     };
   }, []);
+
+  // Warm live market prices in the background so AI budget & profit answers use fresh local RWF/kg rates.
+  useEffect(() => {
+    if (!profile.district || profile.crops.length === 0) return;
+    fetchMarketPrices(profile.district, profile.crops).catch(() => undefined);
+  }, [profile.district, profile.crops]);
 
   // Save the current chat whenever it changes.
   useEffect(() => {

@@ -13,6 +13,9 @@ export interface FarmProfile {
   cell: string;
   village: string;
   crops: CropId[];
+  /** Total farm / plot size used for input, budget & AI calculations */
+  farmSize?: number;
+  farmSizeUnit?: 'm2' | 'are' | 'ha';
   phoneNumber: string;
   smsEnabled: boolean;
   source: 'mobile' | 'ussd';
