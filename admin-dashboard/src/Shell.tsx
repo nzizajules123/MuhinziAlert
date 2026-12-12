@@ -2,6 +2,7 @@
 import {
   ChevronsLeft,
   ChevronsRight,
+  Globe,
   LogOut,
   Menu,
   Monitor,
@@ -121,7 +122,7 @@ function SidebarContent({
 
       {/* Quick action */}
       <a
-        href="#/announcements"
+        href="#/admin/announcements"
         onClick={onNavigate}
         title="New announcement"
         className={`mt-6 flex items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 ${collapsed ? 'size-10 self-center' : 'px-3 py-2.5'}`}>
@@ -147,7 +148,7 @@ function SidebarContent({
                   return (
                     <li key={item.id}>
                       <a
-                        href={`#/${item.id}`}
+                        href={`#/admin/${item.id}`}
                         onClick={onNavigate}
                         title={collapsed ? item.label : undefined}
                         aria-current={on ? 'page' : undefined}
@@ -194,6 +195,13 @@ function SidebarContent({
         </div>
 
         <div className={`flex items-center gap-2 ${collapsed ? 'flex-col' : ''}`}>
+          <a
+            href="#/"
+            title="View website"
+            className={`flex items-center gap-2.5 rounded-xl text-sm font-semibold text-stone-600 transition hover:bg-brand-50 hover:text-brand-700 dark:text-stone-400 dark:hover:bg-brand-900/40 dark:hover:text-brand-200 ${collapsed ? 'size-10 justify-center' : 'px-3 py-2'}`}>
+            <Globe size={17} />
+            {!collapsed && 'Website'}
+          </a>
           <button
             onClick={onSignOut}
             title="Sign out"

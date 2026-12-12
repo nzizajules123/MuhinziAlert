@@ -1,4 +1,4 @@
-import { BarChart3, Lock, Megaphone, MessageSquareHeart, ShieldCheck, Sprout } from 'lucide-react'
+import { ArrowLeft, BarChart3, Lock, Megaphone, MessageSquareHeart, ShieldCheck, Sprout } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { login } from '../api'
@@ -77,6 +77,11 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
             <Lock size={16} /> {busy ? 'Signing in…' : 'Sign in'}
           </Button>
           <p className="text-xs leading-relaxed text-stone-500">The password is set on the server as ADMIN_PASSWORD. Sessions end after 12 hours or when you close the tab.</p>
+          <a
+            href="#/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <ArrowLeft size={14} /> Back to MuhinziAlert website
+          </a>
         </form>
       </section>
     </main>

@@ -3,7 +3,7 @@
   "short_name": "Muhinzi Admin",
   "description": "Manage MuhinziAlert: announcements to farmers, feedback and feature votes.",
   "id": "/",
-  "start_url": "/#/overview",
+  "start_url": "/#/admin/overview",
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
@@ -18,7 +18,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "New announcement", "url": "/#/announcements", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Feedback", "url": "/#/feedback", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "New announcement", "url": "/#/admin/announcements", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Feedback", "url": "/#/admin/feedback", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -5,11 +5,7 @@
 import { CheckCircle2, Download, Smartphone, X } from 'lucide-react'
 import { useState } from 'react'
 
-const APK_VERSION = '1.0.1'
-const APK_FILENAME = `MuhinziAlert-${APK_VERSION}.apk`
-const DEFAULT_APK_URL = 'https://expo.dev/artifacts/eas/HJUfVF2s_fAMll20wawI-mkjV1Y44-2tmMBcgECGm8s.apk'
-const APK_DOWNLOAD_URL =
-  ((import.meta.env.VITE_APK_DOWNLOAD_URL as string | undefined) || '').trim() || DEFAULT_APK_URL
+import { APK_DOWNLOAD_URL, APK_FILENAME, APK_VERSION } from './apk'
 
 const DISMISS_KEY = `muhinzi_admin_apk_toast_dismissed_${APK_VERSION}`
 const SNOOZE_MS = 7 * 86400000

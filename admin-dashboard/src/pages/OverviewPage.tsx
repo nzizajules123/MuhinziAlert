@@ -93,10 +93,10 @@ export function OverviewPage() {
             <ShieldCheck size={15} /> Totals only: farmers' names and phone numbers are never shown here.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <a href="#/announcements" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">
+            <a href="#/admin/announcements" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">
               <Megaphone size={16} /> New announcement
             </a>
-            <a href="#/feedback" className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25">
+            <a href="#/admin/feedback" className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/25">
               <MessageSquareHeart size={16} /> Read feedback
               {fb.new > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-[11px] font-bold">{fb.new}</span>}
             </a>
@@ -179,7 +179,7 @@ export function OverviewPage() {
           title="Most wanted features"
           subtitle="Farmers' votes in the app"
           action={
-            <a href="#/ideas" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">
+            <a href="#/admin/ideas" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">
               Manage <ArrowRight size={13} />
             </a>
           }>
