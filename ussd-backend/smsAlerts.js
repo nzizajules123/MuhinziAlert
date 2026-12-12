@@ -6,6 +6,7 @@
  */
 const { sendAfricasTalkingSms } = require('./africasTalking');
 const { getDistrictCoordinates } = require('./districts');
+const fcmPush = require('./fcmPush');
 
 const HEAVY_RAIN_MM = 20;
 
@@ -100,7 +101,34 @@ async function runRainAlerts(db) {
       await db.collection('farmers').doc(phone).set({ lastRainSmsDate: rain.date }, { merge: true });
     }
   }
-  return { checked: farmers.length, districts: byDistrict.size, sent };
+  // Also fetch rain forecasts for districts with registered FCM push devices
+  if (fcmPush.isConfigured() && typeof db.listDocs === 'function') {
+    const pushDevices = await db.listDocs('pushTokens').catch(() => []);
+    for (const d of pushDevices) {
+      if (d.district && !byDistrict.has(d.district)) {
+        byDistrict.set(d.district, await fetchHeavyRain(d.district).catch(() => null));
+      }
+    }
+  }
+  const pushRes = await fcmPush
+    .sendRainPushAlerts(db, byDistrict, (device, rain) => {
+      const label =
+        rain.index === 0
+          ? t(device.language, 'today', 'uyu munsi', "aujourd'hui")
+          : t(device.language, 'tomorrow', 'ejo', 'demain');
+      return {
+        title: t(
+          device.language,
+          `Heavy rain alert · ${device.district}`,
+          `Integuza y'imvura nyinshi · ${device.district}`,
+          `Alerte forte pluie · ${device.district}`
+        ),
+        body: rainText(device, { ...rain, label }),
+      };
+    })
+    .catch(() => ({ sent: 0 }));
+
+  return { checked: farmers.length, districts: byDistrict.size, sent, pushSent: pushRes.sent };
 }
 
 /** Starts the periodic check (default every 3 h; SMS_ALERT_INTERVAL_HOURS=0 disables). */

@@ -20,6 +20,7 @@ import {
   configureNotifications,
   getNotificationPermission,
   NotificationPermission,
+  registerFcmPushToken,
   requestNotificationPermission,
   scheduleDailyBriefing,
   scheduleTaskReminder,
@@ -269,8 +270,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const requestNotifications = useCallback(async () => {
     const result = await requestNotificationPermission();
     setNotificationPermission(result);
+    if (result === 'granted') {
+      registerFcmPushToken(profileRef.current).catch(() => undefined);
+    }
     return result;
   }, []);
+
+  // Keep this Android device's FCM push token synced with its district, crops, and language.
+  useEffect(() => {
+    if (!isHydrated || notificationPermission !== 'granted') return;
+    registerFcmPushToken(profile).catch(() => undefined);
+  }, [isHydrated, notificationPermission, profile]);
 
   const completeOnboarding = useCallback(
     async (patch?: Partial<FarmProfile>) => {

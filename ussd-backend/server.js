@@ -59,6 +59,7 @@ const { composeTips, runWeeklyTips, startWeeklyTipsSchedule } = require('./weekl
 const adminAuth = require('./adminAuth');
 const community = require('./community');
 const adminAi = require('./adminAi');
+const fcmPush = require('./fcmPush');
 
 // Load .env from project root without requiring dotenv
 function loadRootEnv() {
@@ -329,6 +330,19 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ---------- Firebase Cloud Messaging (FCM) device token registration ----------
+  if (req.method === 'POST' && url === '/push/register') {
+    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!rateLimit(req, 'push-reg', 30, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const result = await fcmPush.registerToken(db, await readJson(req));
+      return sendJson(res, result.status, result.body);
+    } catch (err) {
+      console.error('[FCM register]', err);
+      return sendJson(res, 500, { ok: false, error: 'push registration failed' });
+    }
+  }
+
   // ---------- Announcements, feedback and feature votes (app) ----------
   if (['/announcements', '/feedback', '/ideas', '/ideas/vote'].includes(url)) {
     if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
@@ -437,6 +451,7 @@ const server = http.createServer(async (req, res) => {
         service: "MuhinziAlert Africa's Talking USSD (*384*7507#) & SMS Server",
         username: process.env.AFRICASTALKING_USERNAME || 'sandbox',
         firebaseProject: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'memory',
+        fcmConfigured: fcmPush.isConfigured(),
       })
     );
     return;

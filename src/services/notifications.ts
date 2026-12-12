@@ -2,8 +2,10 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { backendJson } from '@/services/backend';
+import { getInstallId } from '@/services/community';
 import { categoryLabel, formatDayLabel, taskReminderDate } from '@/services/farmTasks';
-import { AlertItem, FarmTask, LanguageCode } from '@/types/app';
+import { AlertItem, FarmProfile, FarmTask, LanguageCode } from '@/types/app';
 
 /** Phone notifications and the app-icon badge exist only on Android/iOS. */
 export const notificationsSupported = Platform.OS === 'android' || Platform.OS === 'ios';
@@ -208,6 +210,54 @@ export async function sendTestNotification(lang: LanguageCode): Promise<boolean>
     });
     return true;
   } catch {
+    return false;
+  }
+}
+
+let lastRegisteredPushKey = '';
+
+/**
+ * Registers this Android device's native Firebase Cloud Messaging (FCM) push token
+ * with the MuhinziAlert backend so heavy-rain alerts and admin announcements arrive
+ * instantly as free push notifications even when the app is closed.
+ */
+export async function registerFcmPushToken(profile: Pick<FarmProfile, 'district' | 'crops' | 'language'>): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const permission = await getNotificationPermission();
+    if (permission !== 'granted') return false;
+
+    await configureNotifications();
+    const tokenObj = await Notifications.getDevicePushTokenAsync();
+    const token = typeof tokenObj?.data === 'string' ? tokenObj.data.trim() : '';
+    if (!token) return false;
+
+    const key = `${token}|${profile.district}|${profile.crops.join(',')}|${profile.language}`;
+    if (key === lastRegisteredPushKey) return true;
+
+    const device = await getInstallId();
+    const res = await backendJson<{ ok?: boolean }>(
+      '/push/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          device,
+          token,
+          district: profile.district,
+          crops: profile.crops,
+          language: profile.language,
+          platform: Platform.OS,
+        }),
+      },
+      12000
+    );
+    if (res?.ok) {
+      lastRegisteredPushKey = key;
+      return true;
+    }
+    return false;
+  } catch {
+    // Fails silently in Expo Go or if google-services.json isn't bundled yet
     return false;
   }
 }

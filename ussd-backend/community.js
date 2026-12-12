@@ -20,6 +20,7 @@
 const crypto = require('crypto');
 
 const { sendAfricasTalkingSms } = require('./africasTalking');
+const fcmPush = require('./fcmPush');
 const { normalizeRwandaPhone } = require('./smsAlerts');
 
 const LANGS = ['en', 'rw', 'fr'];
@@ -234,8 +235,17 @@ async function createAnnouncement(db, body) {
     expiresAt,
     createdAt: nowIso(),
     sms: { requested: Boolean(body.sendSms), sent: 0 },
+    push: { sent: 0, failed: 0 },
   };
   const id = await db.addDoc('announcements', doc);
+  const pushRes = await fcmPush.pushBroadcast(db, { target, title, body: text, link: doc.link }).catch((err) => {
+    console.error('[FCM announcement]', err);
+    return { sent: 0, failed: 0 };
+  });
+  if (pushRes.sent || pushRes.failed) {
+    doc.push = { sent: pushRes.sent, failed: pushRes.failed };
+    await db.updateDoc('announcements', id, { push: doc.push });
+  }
   if (body.sendSms) {
     const { list } = await audience(db, target);
     const sent = await smsBroadcast(list, title, text);
