@@ -3,7 +3,7 @@
  * keeps the app shell (HTML, JS, CSS, icons) available on a weak connection.
  * Admin data from the API is never cached: it always comes fresh from the server.
  */
-const CACHE = 'muhinzi-site-v2'
+const CACHE = 'muhinzi-site-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
