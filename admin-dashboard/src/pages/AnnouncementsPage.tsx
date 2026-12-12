@@ -22,6 +22,26 @@ const LINKS: { value: string; label: string }[] = [
 
 const empty = (): Localized => ({ en: '', rw: '', fr: '' })
 const firstOf = (t: Localized) => t.en || t.rw || t.fr
+const DRAFT_KEY = 'muhinzi_admin_announcement_draft'
+
+interface AnnouncementDraft {
+  title?: Localized
+  body?: Localized
+  link?: string
+  districts?: string[]
+  crops?: string[]
+}
+
+function consumeDraft(): AnnouncementDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    if (!raw) return null
+    sessionStorage.removeItem(DRAFT_KEY)
+    return JSON.parse(raw) as AnnouncementDraft
+  } catch {
+    return null
+  }
+}
 
 function ChipPicker({ items, selected, onChange, label }: { items: string[]; selected: string[]; onChange: (v: string[]) => void; label: (s: string) => string }) {
   return (
@@ -96,18 +116,21 @@ export function AnnouncementsPage() {
   const [reload, setReload] = useState(0)
   const [filter, setFilter] = useState<'live' | 'hidden' | 'all'>('live')
 
-  const [title, setTitle] = useState<Localized>(empty)
-  const [body, setBody] = useState<Localized>(empty)
-  const [link, setLink] = useState('')
+  const [initialDraft] = useState<AnnouncementDraft | null>(consumeDraft)
+  const [title, setTitle] = useState<Localized>(() => initialDraft?.title ?? empty())
+  const [body, setBody] = useState<Localized>(() => initialDraft?.body ?? empty())
+  const [link, setLink] = useState(() => initialDraft?.link ?? '')
   const [priority, setPriority] = useState<'normal' | 'important'>('normal')
-  const [districts, setDistricts] = useState<string[]>([])
-  const [crops, setCrops] = useState<string[]>([])
+  const [districts, setDistricts] = useState<string[]>(() => initialDraft?.districts ?? [])
+  const [crops, setCrops] = useState<string[]>(() => initialDraft?.crops ?? [])
   const [expiresAt, setExpiresAt] = useState('')
   const [sendSms, setSendSms] = useState(false)
   const [audience, setAudience] = useState<{ farmers: number; smsFarmers: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(() =>
+    initialDraft ? 'Price update message pre-filled. Click AI translate on Title and Message to fill Kinyarwanda & French, then send.' : null,
+  )
 
   useEffect(() => {
     let active = true

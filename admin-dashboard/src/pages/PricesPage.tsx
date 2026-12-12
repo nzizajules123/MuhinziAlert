@@ -70,6 +70,31 @@ function Sparkline({ series }: { series: { month: string; price: number }[] }) {
   )
 }
 
+const DRAFT_KEY = 'muhinzi_admin_announcement_draft'
+
+function openPriceAnnouncementDraft(draft: {
+  titleEn: string
+  bodyEn: string
+  districts: string[]
+  crops: string[]
+}) {
+  try {
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        title: { en: draft.titleEn, rw: '', fr: '' },
+        body: { en: draft.bodyEn, rw: '', fr: '' },
+        link: '/market',
+        districts: draft.districts,
+        crops: draft.crops,
+      }),
+    )
+  } catch {
+    // ignore storage errors
+  }
+  window.location.hash = '#/admin/announcements'
+}
+
 export function PricesPage() {
   const [district, setDistrict] = useState('')
   const [query, setQuery] = useState('')
@@ -123,6 +148,41 @@ export function PricesPage() {
   const highest = [...available].sort((a, b) => (b.markets[0]?.latest.price || 0) - (a.markets[0]?.latest.price || 0))[0]
   const highCount = available.filter((c) => c.level === 'high').length
 
+  const announceSummary = () => {
+    const place = district || 'Rwanda'
+    const lines = available
+      .slice(0, 5)
+      .map((c) => `${cropLabel(c.crop)}: ${formatRwf(c.markets[0]?.latest.price ?? c.national?.median)}/kg`)
+      .join(', ')
+    const asOf = data?.dataAsOf ? ` (${formatMonth(data.dataAsOf)})` : ''
+    openPriceAnnouncementDraft({
+      titleEn: `Market prices update${district ? ` · ${district}` : ''}`,
+      bodyEn: lines
+        ? `Latest retail crop prices in ${place}${asOf}: ${lines}. Open Market prices in MuhinziAlert to compare nearby markets before selling.`
+        : `Check the latest crop market prices in ${place} inside MuhinziAlert before selling.`,
+      districts: district ? [district] : [],
+      crops: [],
+    })
+  }
+
+  const announceCrop = (item: CropMarketPrice) => {
+    const main = item.markets[0]
+    const name = cropLabel(item.crop)
+    const price = formatRwf(main?.latest.price ?? item.national?.median)
+    const place = main ? `${main.market} (${main.district})` : district || 'Rwanda'
+    const trend =
+      main?.change3m != null && main.change3m !== 0
+        ? ` (${main.change3m > 0 ? `+${main.change3m}%` : `${main.change3m}%`} over 3 months)`
+        : ''
+    const medianPart = item.national?.median ? ` National median is ${formatRwf(item.national.median)}/kg.` : ''
+    openPriceAnnouncementDraft({
+      titleEn: `${name} price update${district ? ` · ${district}` : ''}`,
+      bodyEn: `${name} is currently ${price}/kg in ${place}${trend}.${medianPart} Check Market prices in MuhinziAlert before selling.`,
+      districts: district ? [district] : [],
+      crops: [item.crop],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Filter & action toolbar */}
@@ -161,11 +221,9 @@ export function PricesPage() {
             <Button variant="ghost" small onClick={refresh} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </Button>
-            <a
-              href="#/admin/announcements"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700">
+            <Button small onClick={announceSummary} disabled={loading && !data}>
               <Megaphone size={14} /> Announce price update
-            </a>
+            </Button>
           </div>
         </div>
       </Card>
@@ -297,9 +355,17 @@ export function PricesPage() {
                   {/* Nearby markets breakdown */}
                   {item.markets.length > 0 && (
                     <div className="mt-3 space-y-1.5 border-t border-stone-100 pt-3 dark:border-white/[0.06]">
-                      <p className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-stone-400 uppercase">
-                        <TrendingUp size={12} /> Reporting markets
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-stone-400 uppercase">
+                          <TrendingUp size={12} /> Reporting markets
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => announceCrop(item)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 dark:bg-brand-900/40 dark:text-brand-200 dark:hover:bg-brand-900/70">
+                          <Megaphone size={11} /> Announce
+                        </button>
+                      </div>
                       {item.markets.map((m) => (
                         <div key={m.market} className="flex items-center justify-between text-xs">
                           <span className="truncate text-stone-700 dark:text-stone-300">
