@@ -130,7 +130,8 @@ const OVERVIEW_SCHEMA = {
   required: ['summary', 'highlights', 'recommendations'],
 };
 
-async function feedbackInsights(db) {
+async function feedbackInsights(db, lang = 'en') {
+  const outLang = LANG_NAMES[lang] || 'English';
   const all = (await db.listDocs('feedback')).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 200);
   if (all.length === 0) return { status: 200, body: { scope: 'feedback', empty: true, count: 0 } };
   const rows = all.map((f) => ({
@@ -143,22 +144,23 @@ async function feedbackInsights(db) {
   }));
   const system =
     'You are a product analyst for MuhinziAlert, a farming app for Rwandan smallholder farmers (weather alerts, AI plant doctor, farm diary, market prices, USSD and SMS). ' +
-    'Analyse the farmers\' feedback below for the admin. Messages may be in Kinyarwanda, English or French: understand all of them and write everything in clear, simple English. ' +
-    'Group similar messages into themes (most frequent first, max 6), give each a short title, how many messages fit it, 1-2 short example quotes translated to English, and one practical suggestion. ' +
+    `Analyse the farmers' feedback below for the admin. Messages may be in Kinyarwanda, English or French: understand all of them and write EVERYTHING (summary, theme titles, example quotes, suggestions, urgent items, recommendations) in clear, simple ${outLang}. ` +
+    `Group similar messages into themes (most frequent first, max 6), give each a short title, how many messages fit it, 1-2 short example quotes translated to ${outLang}, and one practical suggestion. ` +
     'List anything urgent (app broken, wrong advice that could hurt crops, safety) in "urgent" (empty if none). Give 3-5 concrete recommendations for what the team should do next. Be specific and brief.';
   const out = await askJson(system, `Feedback (${rows.length} messages, newest first):\n${JSON.stringify(rows)}`, FEEDBACK_SCHEMA, 2500);
-  return { status: 200, body: { scope: 'feedback', count: rows.length, generatedAt: new Date().toISOString(), ...out } };
+  return { status: 200, body: { scope: 'feedback', lang, count: rows.length, generatedAt: new Date().toISOString(), ...out } };
 }
 
-async function overviewInsights(db) {
+async function overviewInsights(db, lang = 'en') {
+  const outLang = LANG_NAMES[lang] || 'English';
   const data = (await overview(db)).body;
   const system =
     'You are a data analyst for MuhinziAlert, a farming app for Rwandan smallholder farmers. ' +
-    'From the totals below, write for the admin in clear, simple English: a 2-3 sentence summary, 3-5 highlights (each a short title plus one sentence; tone "good" for positive news, "watch" for something to keep an eye on or act on, "info" otherwise), ' +
+    `From the totals below, write for the admin in clear, simple ${outLang}: a 2-3 sentence summary, 3-5 highlights (each a short title plus one sentence; tone "good" for positive news, "watch" for something to keep an eye on or act on, "info" otherwise), ` +
     'and 3-5 concrete recommendations (e.g. where to send announcements, which crops or districts need attention, how to get more farmers on SMS). ' +
     'Only use the numbers given; if there is too little data, say so plainly. Never invent figures.';
   const out = await askJson(system, `Totals:\n${JSON.stringify(data)}`, OVERVIEW_SCHEMA, 1800);
-  return { status: 200, body: { scope: 'overview', generatedAt: new Date().toISOString(), ...out } };
+  return { status: 200, body: { scope: 'overview', lang, generatedAt: new Date().toISOString(), ...out } };
 }
 
 /** Routes /admin/ai/* (already signed in). */
@@ -166,9 +168,10 @@ async function handle(db, method, url, readJson) {
   if (method !== 'POST') return { status: 405, body: { error: 'method not allowed' } };
   if (!geminiKey()) return { status: 503, body: { error: 'GEMINI_API_KEY is not set on the server' } };
   const body = await readJson();
+  const lang = LANGS.includes(body.lang) ? body.lang : 'en';
   try {
     if (url === '/admin/ai/translate') return await translate(body);
-    if (url === '/admin/ai/insights') return body.scope === 'feedback' ? await feedbackInsights(db) : await overviewInsights(db);
+    if (url === '/admin/ai/insights') return body.scope === 'feedback' ? await feedbackInsights(db, lang) : await overviewInsights(db, lang);
   } catch (err) {
     console.warn('[admin ai]', String(err.message || err));
     return { status: 502, body: { error: 'The AI could not answer right now. Try again in a moment.' } };

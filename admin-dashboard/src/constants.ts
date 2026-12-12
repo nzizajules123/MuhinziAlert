@@ -1,5 +1,6 @@
 /** Shared lists and small helpers (kept out of ui.tsx so fast refresh works). */
 import type { Lang, Localized } from './api'
+import { CROP_NAMES, LOCALE_TAG } from './i18n'
 
 export const DISTRICTS = [
   'Burera', 'Gakenke', 'Gicumbi', 'Musanze', 'Rulindo',
@@ -13,11 +14,11 @@ export const CROPS = ['maize', 'beans', 'irish_potatoes', 'cassava', 'sorghum', 
 
 export const LANG_LABELS: Record<Lang, string> = { en: 'English', rw: 'Kinyarwanda', fr: 'Français' }
 
-export const cropLabel = (c: string) => c.replace(/_/g, ' ').replace(/\b\w/g, (x) => x.toUpperCase())
+export const cropLabel = (c: string, lang: Lang = 'en') =>
+  CROP_NAMES[c]?.[lang] || c.replace(/_/g, ' ').replace(/\b\w/g, (x) => x.toUpperCase())
 
-export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const formatDate = (iso: string, lang: Lang = 'en') =>
+  new Date(iso).toLocaleString(LOCALE_TAG[lang], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Best text for the admin: English, else whichever language was written. */
-export const pick = (t: Localized | undefined) => (t ? t.en || t.rw || t.fr || '' : '')
-
+/** Best text for the active admin language, falling back cleanly if empty. */
+export const pick = (t: Localized | undefined, lang: Lang = 'en') => (t ? t[lang] || t.en || t.rw || t.fr || '' : '')

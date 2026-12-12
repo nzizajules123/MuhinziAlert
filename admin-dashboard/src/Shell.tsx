@@ -3,6 +3,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Globe,
+  Languages,
   LogOut,
   Menu,
   Monitor,
@@ -15,8 +16,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
-import { API_URL } from './api'
+import { API_URL, type Lang } from './api'
 import { InstallApkButton } from './ApkInstallToast'
+import { at, LOCALE_TAG, useAdminLang } from './i18n'
 import { useTheme, type ThemePref } from './theme'
 
 export interface NavItem {
@@ -48,12 +50,57 @@ function useServerStatus() {
   return status
 }
 
+const LANG_OPTIONS: { value: Lang; short: string; label: string }[] = [
+  { value: 'en', short: 'EN', label: 'English' },
+  { value: 'rw', short: 'RW', label: 'Kinyarwanda' },
+  { value: 'fr', short: 'FR', label: 'Français' },
+]
+
+function LangSwitch({ collapsed }: { collapsed: boolean }) {
+  const [lang, setLang] = useAdminLang()
+  const txt = at(lang)
+  if (collapsed) {
+    const next = LANG_OPTIONS[(LANG_OPTIONS.findIndex((o) => o.value === lang) + 1) % LANG_OPTIONS.length]
+    return (
+      <button
+        type="button"
+        onClick={() => setLang(next.value)}
+        title={`${txt.languageLabel}: ${lang.toUpperCase()} → ${next.label}`}
+        className="grid size-10 place-items-center rounded-xl text-xs font-extrabold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-white/5">
+        {lang.toUpperCase()}
+      </button>
+    )
+  }
+  return (
+    <div role="radiogroup" aria-label={txt.languageLabel} className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-white/5">
+      {LANG_OPTIONS.map((o) => {
+        const on = lang === o.value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            title={o.label}
+            onClick={() => setLang(o.value)}
+            className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-bold transition ${on ? 'bg-white text-brand-700 shadow-sm dark:bg-stone-700 dark:text-brand-200' : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200'}`}>
+            <Languages size={12} className="hidden sm:inline" />
+            <span>{o.short}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
   const [pref, setPref] = useTheme()
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const options: { value: ThemePref; icon: LucideIcon; label: string }[] = [
-    { value: 'light', icon: Sun, label: 'Light' },
-    { value: 'dark', icon: Moon, label: 'Dark' },
-    { value: 'system', icon: Monitor, label: 'System' },
+    { value: 'light', icon: Sun, label: txt.themeLight },
+    { value: 'dark', icon: Moon, label: txt.themeDark },
+    { value: 'system', icon: Monitor, label: txt.themeSystem },
   ]
   if (collapsed) {
     const next = options[(options.findIndex((o) => o.value === pref) + 1) % options.length]
@@ -102,6 +149,8 @@ function SidebarContent({
   onToggleCollapse?: () => void
 }) {
   const status = useServerStatus()
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const groups = [...new Set(items.map((i) => i.group))]
   const host = API_URL.replace(/^https?:\/\//, '')
 
@@ -115,7 +164,7 @@ function SidebarContent({
         {!collapsed && (
           <div className="min-w-0">
             <div className="truncate text-[15px] font-extrabold tracking-tight">MuhinziAlert</div>
-            <div className="text-xs font-medium text-stone-500 dark:text-stone-400">Admin console</div>
+            <div className="text-xs font-medium text-stone-500 dark:text-stone-400">{txt.consoleLabel}</div>
           </div>
         )}
       </div>
@@ -124,10 +173,10 @@ function SidebarContent({
       <a
         href="#/admin/announcements"
         onClick={onNavigate}
-        title="New announcement"
+        title={txt.newAnnouncement}
         className={`mt-6 flex items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 ${collapsed ? 'size-10 self-center' : 'px-3 py-2.5'}`}>
         <Plus size={17} />
-        {!collapsed && 'New announcement'}
+        {!collapsed && txt.newAnnouncement}
       </a>
 
       {/* Navigation */}
@@ -180,7 +229,7 @@ function SidebarContent({
               <span className={`relative inline-flex size-2.5 rounded-full ${status === 'online' ? 'bg-emerald-500' : status === 'offline' ? 'bg-rose-500' : 'bg-stone-400'}`} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold">{status === 'online' ? 'Server online' : status === 'offline' ? 'Server unreachable' : 'Checking server…'}</p>
+              <p className="text-xs font-semibold">{status === 'online' ? txt.serverOnline : status === 'offline' ? txt.serverOffline : txt.checkingServer}</p>
               <p className="truncate text-[11px] text-stone-500" title={API_URL}>
                 {host}
               </p>
@@ -191,23 +240,27 @@ function SidebarContent({
         )}
 
         <div className={collapsed ? 'flex justify-center' : ''}>
+          <LangSwitch collapsed={collapsed} />
+        </div>
+
+        <div className={collapsed ? 'flex justify-center' : ''}>
           <ThemeSwitch collapsed={collapsed} />
         </div>
 
         <div className={`flex items-center gap-2 ${collapsed ? 'flex-col' : ''}`}>
           <a
             href="#/"
-            title="View website"
+            title={txt.website}
             className={`flex items-center gap-2.5 rounded-xl text-sm font-semibold text-stone-600 transition hover:bg-brand-50 hover:text-brand-700 dark:text-stone-400 dark:hover:bg-brand-900/40 dark:hover:text-brand-200 ${collapsed ? 'size-10 justify-center' : 'px-3 py-2'}`}>
             <Globe size={17} />
-            {!collapsed && 'Website'}
+            {!collapsed && txt.website}
           </a>
           <button
             onClick={onSignOut}
-            title="Sign out"
+            title={txt.signOut}
             className={`flex items-center gap-2.5 rounded-xl text-sm font-semibold text-stone-600 transition hover:bg-rose-50 hover:text-rose-700 dark:text-stone-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 ${collapsed ? 'size-10 justify-center' : 'flex-1 px-3 py-2'}`}>
             <LogOut size={17} />
-            {!collapsed && 'Sign out'}
+            {!collapsed && txt.signOut}
           </button>
           {onToggleCollapse && (
             <button
@@ -241,7 +294,10 @@ export function Shell({
 }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [today] = useState(() => new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))
+  const [lang, setLang] = useAdminLang()
+  const txt = at(lang)
+  const [nowDate] = useState(() => new Date())
+  const today = nowDate.toLocaleDateString(LOCALE_TAG[lang], { weekday: 'long', day: 'numeric', month: 'long' })
   const group = items.find((i) => i.id === page)?.group
 
   useEffect(() => {
@@ -273,6 +329,17 @@ export function Shell({
           <Sprout size={16} />
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{title}</span>
+        <div className="flex items-center gap-1 rounded-full bg-stone-100 p-0.5 text-[11px] font-bold dark:bg-white/10">
+          {LANG_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setLang(o.value)}
+              className={`rounded-full px-2 py-1 transition ${lang === o.value ? 'bg-brand-600 text-white' : 'text-stone-600 dark:text-stone-300'}`}>
+              {o.short}
+            </button>
+          ))}
+        </div>
         <InstallApkButton compact />
       </div>
       {drawerOpen && (
@@ -293,7 +360,7 @@ export function Shell({
           <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-xs font-medium text-stone-400">
-                <span>Dashboard</span>
+                <span>{txt.dashboard}</span>
                 <span>/</span>
                 <span>{group}</span>
               </nav>
@@ -301,6 +368,20 @@ export function Shell({
               <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{subtitle}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <div role="radiogroup" aria-label={txt.languageLabel} className="inline-flex items-center gap-0.5 rounded-full bg-white p-1 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-white/10">
+                {LANG_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === o.value}
+                    title={o.label}
+                    onClick={() => setLang(o.value)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold transition ${lang === o.value ? 'bg-brand-600 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white'}`}>
+                    {o.short}
+                  </button>
+                ))}
+              </div>
               <InstallApkButton />
               <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-300 dark:ring-white/10">{today}</span>
             </div>

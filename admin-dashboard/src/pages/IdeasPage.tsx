@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 
 import { api, type Idea, type IdeaStatus, type Localized } from '../api'
 import { formatDate, pick } from '../constants'
+import { useAdminLang } from '../i18n'
 import { Badge, Button, Card, EmptyState, ErrorNote, Loading, LocalizedInput, selectClass, Stat } from '../ui'
 
 const STATUSES: { value: IdeaStatus; label: string; tone: 'neutral' | 'amber' | 'blue' | 'green' }[] = [
@@ -15,6 +16,7 @@ const empty = (): Localized => ({ en: '', rw: '', fr: '' })
 const MEDALS = ['bg-amber-400 text-amber-950', 'bg-stone-300 text-stone-800', 'bg-orange-300 text-orange-950']
 
 export function IdeasPage() {
+  const [lang] = useAdminLang()
   const [items, setItems] = useState<Idea[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -59,7 +61,7 @@ export function IdeasPage() {
     })
   }
   const remove = async (idea: Idea) => {
-    if (!window.confirm(`Delete "${pick(idea.title)}" and its votes?`)) return
+    if (!window.confirm(`Delete "${pick(idea.title, lang)}" and its votes?`)) return
     await api.del(`/admin/ideas/${idea.id}`).catch((e: Error) => setError(e.message))
     setReload((n) => n + 1)
   }
@@ -106,11 +108,11 @@ export function IdeasPage() {
                       <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-extrabold tabular-nums ${MEDALS[i] ?? 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300'}`}>{i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-bold">{pick(idea.title)}</h3>
+                          <h3 className="font-bold">{pick(idea.title, lang)}</h3>
                           <Badge tone={st.tone}>{idea.status === 'building' && <Hammer size={11} />}{st.label}</Badge>
                           {!idea.active && <Badge>Hidden</Badge>}
                         </div>
-                        {pick(idea.description) && <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{pick(idea.description)}</p>}
+                        {pick(idea.description, lang) && <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{pick(idea.description, lang)}</p>}
                         <div className="mt-3 flex items-center gap-3" title={`${idea.votes} vote(s)`}>
                           <div className="h-2 flex-1 rounded-full bg-stone-100 dark:bg-stone-800">
                             <div className="h-full rounded-full bg-brand-500 dark:bg-brand-300" style={{ width: `${Math.max(2, (idea.votes / top) * 100)}%` }} />

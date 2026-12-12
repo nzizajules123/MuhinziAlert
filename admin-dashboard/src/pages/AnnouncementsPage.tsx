@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { api, type Announcement, type Lang, type Localized } from '../api'
 import { CROPS, cropLabel, DISTRICTS, formatDate, LANG_LABELS, pick } from '../constants'
+import { at, useAdminLang } from '../i18n'
 import { Badge, Button, Card, EmptyState, ErrorNote, inputClass, Loading, LocalizedInput, Segmented, SuccessNote } from '../ui'
 
 const LINKS: { value: string; label: string }[] = [
@@ -110,6 +111,8 @@ function PhonePreview({ title, body, priority, link }: { title: Localized; body:
 }
 
 export function AnnouncementsPage() {
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const [items, setItems] = useState<Announcement[] | null>(null)
   const [loadedAt, setLoadedAt] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -128,9 +131,7 @@ export function AnnouncementsPage() {
   const [audience, setAudience] = useState<{ farmers: number; smsFarmers: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(() =>
-    initialDraft ? 'Price update message pre-filled. Click AI translate on Title and Message to fill Kinyarwanda & French, then send.' : null,
-  )
+  const [notice, setNotice] = useState<string | null>(() => (initialDraft ? txt.prices.draftLoaded : null))
 
   useEffect(() => {
     let active = true
@@ -197,7 +198,7 @@ export function AnnouncementsPage() {
     setReload((n) => n + 1)
   }
   const remove = async (a: Announcement) => {
-    if (!window.confirm(`Delete "${pick(a.title)}"? Farmers will stop seeing it.`)) return
+    if (!window.confirm(`Delete "${pick(a.title, lang)}"? Farmers will stop seeing it.`)) return
     await api.del(`/admin/announcements/${a.id}`).catch((e: Error) => setError(e.message))
     setReload((n) => n + 1)
   }
@@ -301,7 +302,7 @@ export function AnnouncementsPage() {
                 <dd className="text-2xl font-extrabold tabular-nums">{audience?.smsFarmers ?? '–'}</dd>
               </div>
             </dl>
-            <p className="mt-3 text-xs text-stone-500">{districts.length ? districts.join(', ') : 'All districts'} · {crops.length ? crops.map(cropLabel).join(', ') : 'all crops'}</p>
+            <p className="mt-3 text-xs text-stone-500">{districts.length ? districts.join(', ') : 'All districts'} · {crops.length ? crops.map((c) => cropLabel(c, lang)).join(', ') : 'all crops'}</p>
           </Card>
         </div>
       </div>
@@ -347,15 +348,15 @@ export function AnnouncementsPage() {
                       </Badge>
                     )}
                   </div>
-                  <h3 className="mt-2 font-bold">{pick(a.title)}</h3>
-                  <p className="mt-1 line-clamp-3 text-sm text-stone-600 dark:text-stone-300">{pick(a.body)}</p>
+                  <h3 className="mt-2 font-bold">{pick(a.title, lang)}</h3>
+                  <p className="mt-1 line-clamp-3 text-sm text-stone-600 dark:text-stone-300">{pick(a.body, lang)}</p>
                   <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
                     <span className="inline-flex items-center gap-1">
-                      <Clock size={12} /> {formatDate(a.createdAt)}
+                      <Clock size={12} /> {formatDate(a.createdAt, lang)}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Target size={12} /> {a.target.districts.length ? a.target.districts.join(', ') : 'All districts'}
-                      {a.target.crops.length ? ` · ${a.target.crops.map(cropLabel).join(', ')}` : ''}
+                      {a.target.crops.length ? ` · ${a.target.crops.map((c) => cropLabel(c, lang)).join(', ')}` : ''}
                     </span>
                   </p>
                   <div className="mt-4 flex gap-2 border-t border-stone-100 pt-3 dark:border-white/[0.06]">

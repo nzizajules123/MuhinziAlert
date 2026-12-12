@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { api, type Feedback, type FeedbackStatus } from '../api'
 import { formatDate, LANG_LABELS } from '../constants'
+import { useAdminLang } from '../i18n'
 import { Badge, Button, Card, EmptyState, ErrorNote, inputClass, Loading, Segmented, selectClass, Stat } from '../ui'
 
 type Category = Feedback['category']
@@ -25,6 +26,7 @@ function Stars({ value }: { value: number }) {
 }
 
 export function FeedbackPage() {
+  const [lang] = useAdminLang()
   const [all, setAll] = useState<Feedback[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -138,7 +140,7 @@ export function FeedbackPage() {
                         <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap">{f.message}</p>
                         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
                           <span className="inline-flex items-center gap-1">
-                            <Clock size={12} /> {formatDate(f.createdAt)}
+                            <Clock size={12} /> {formatDate(f.createdAt, lang)}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <MapPin size={12} /> {f.district || 'Unknown district'}

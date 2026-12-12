@@ -12,11 +12,10 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { api, type CropMarketPrice, type MarketPricesResponse } from '../api'
+import { api, type CropMarketPrice, type Lang, type MarketPricesResponse } from '../api'
 import { cropLabel, DISTRICTS } from '../constants'
+import { at, MONTHS_SHORT, useAdminLang } from '../i18n'
 import { Badge, Button, Card, ErrorNote, inputClass, Skeleton } from '../ui'
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const LEVEL_TONE: Record<CropMarketPrice['level'], 'red' | 'green' | 'amber' | 'neutral'> = {
   high: 'amber',
@@ -25,25 +24,18 @@ const LEVEL_TONE: Record<CropMarketPrice['level'], 'red' | 'green' | 'amber' | '
   unknown: 'neutral',
 }
 
-const LEVEL_LABEL: Record<CropMarketPrice['level'], string> = {
-  high: 'Above average',
-  normal: 'Normal',
-  low: 'Below average',
-  unknown: 'No data',
-}
-
 function formatRwf(n: number | null | undefined) {
   if (n === null || n === undefined || !Number.isFinite(n)) return '—'
   return `${Math.round(n).toLocaleString()} RWF`
 }
 
-function formatMonth(ym: string | undefined) {
+function formatMonth(ym: string | undefined, lang: Lang = 'en') {
   if (!ym || !ym.includes('-')) return ym || '—'
   const [y, m] = ym.split('-')
-  return `${MONTHS[Number(m) - 1] || m} ${y}`
+  return `${MONTHS_SHORT[lang][Number(m) - 1] || m} ${y}`
 }
 
-function Sparkline({ series }: { series: { month: string; price: number }[] }) {
+function Sparkline({ series, lang }: { series: { month: string; price: number }[]; lang: Lang }) {
   if (!series.length) return null
   const max = Math.max(...series.map((s) => s.price), 1)
   const min = Math.min(...series.map((s) => s.price))
@@ -56,7 +48,7 @@ function Sparkline({ series }: { series: { month: string; price: number }[] }) {
         return (
           <div
             key={pt.month}
-            title={`${formatMonth(pt.month)}: ${formatRwf(pt.price)}/kg`}
+            title={`${formatMonth(pt.month, lang)}: ${formatRwf(pt.price)}/kg`}
             style={{ height: `${pct}%` }}
             className={`flex-1 rounded-t-sm transition ${
               isLast
@@ -73,17 +65,20 @@ function Sparkline({ series }: { series: { month: string; price: number }[] }) {
 const DRAFT_KEY = 'muhinzi_admin_announcement_draft'
 
 function openPriceAnnouncementDraft(draft: {
-  titleEn: string
-  bodyEn: string
+  lang: Lang
+  title: string
+  body: string
   districts: string[]
   crops: string[]
 }) {
+  const titleObj = { en: '', rw: '', fr: '', [draft.lang]: draft.title }
+  const bodyObj = { en: '', rw: '', fr: '', [draft.lang]: draft.body }
   try {
     sessionStorage.setItem(
       DRAFT_KEY,
       JSON.stringify({
-        title: { en: draft.titleEn, rw: '', fr: '' },
-        body: { en: draft.bodyEn, rw: '', fr: '' },
+        title: titleObj,
+        body: bodyObj,
         link: '/market',
         districts: draft.districts,
         crops: draft.crops,
@@ -96,6 +91,8 @@ function openPriceAnnouncementDraft(draft: {
 }
 
 export function PricesPage() {
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const [district, setDistrict] = useState('')
   const [query, setQuery] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -135,11 +132,15 @@ export function PricesPage() {
     setReloadKey((k) => k + 1)
   }
 
+  const levelLabel = (lvl: CropMarketPrice['level']) =>
+    lvl === 'high' ? txt.prices.aboveAvg : lvl === 'low' ? txt.prices.belowAvg : lvl === 'normal' ? txt.prices.normal : txt.common.noData
+
   const crops = (data?.crops || []).filter((c) => {
     if (!query.trim()) return true
     const q = query.trim().toLowerCase()
     return (
-      cropLabel(c.crop).toLowerCase().includes(q) ||
+      cropLabel(c.crop, lang).toLowerCase().includes(q) ||
+      cropLabel(c.crop, 'en').toLowerCase().includes(q) ||
       c.markets.some((m) => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q))
     )
   })
@@ -152,14 +153,31 @@ export function PricesPage() {
     const place = district || 'Rwanda'
     const lines = available
       .slice(0, 5)
-      .map((c) => `${cropLabel(c.crop)}: ${formatRwf(c.markets[0]?.latest.price ?? c.national?.median)}/kg`)
+      .map((c) => `${cropLabel(c.crop, lang)}: ${formatRwf(c.markets[0]?.latest.price ?? c.national?.median)}/kg`)
       .join(', ')
-    const asOf = data?.dataAsOf ? ` (${formatMonth(data.dataAsOf)})` : ''
+    const asOf = data?.dataAsOf ? ` (${formatMonth(data.dataAsOf, lang)})` : ''
+    const title =
+      lang === 'rw'
+        ? `Ibiciro ku isoko${district ? ` · ${district}` : ''}`
+        : lang === 'fr'
+          ? `Prix du marché${district ? ` · ${district}` : ''}`
+          : `Market prices update${district ? ` · ${district}` : ''}`
+    const body =
+      lang === 'rw'
+        ? lines
+          ? `Ibiciro biheruka muri ${place}${asOf}: ${lines}. Fungura Ibiciro ku isoko muri MuhinziAlert ugereranye mbere yo kugurisha.`
+          : `Reba ibiciro biheruka ku isoko muri ${place} muri MuhinziAlert.`
+        : lang === 'fr'
+          ? lines
+            ? `Derniers prix de détail à ${place}${asOf} : ${lines}. Ouvrez Prix du marché dans MuhinziAlert avant de vendre.`
+            : `Consultez les derniers prix du marché à ${place} dans MuhinziAlert.`
+          : lines
+            ? `Latest retail crop prices in ${place}${asOf}: ${lines}. Open Market prices in MuhinziAlert to compare nearby markets before selling.`
+            : `Check the latest crop market prices in ${place} inside MuhinziAlert before selling.`
     openPriceAnnouncementDraft({
-      titleEn: `Market prices update${district ? ` · ${district}` : ''}`,
-      bodyEn: lines
-        ? `Latest retail crop prices in ${place}${asOf}: ${lines}. Open Market prices in MuhinziAlert to compare nearby markets before selling.`
-        : `Check the latest crop market prices in ${place} inside MuhinziAlert before selling.`,
+      lang,
+      title,
+      body,
       districts: district ? [district] : [],
       crops: [],
     })
@@ -167,17 +185,26 @@ export function PricesPage() {
 
   const announceCrop = (item: CropMarketPrice) => {
     const main = item.markets[0]
-    const name = cropLabel(item.crop)
+    const name = cropLabel(item.crop, lang)
     const price = formatRwf(main?.latest.price ?? item.national?.median)
     const place = main ? `${main.market} (${main.district})` : district || 'Rwanda'
-    const trend =
-      main?.change3m != null && main.change3m !== 0
-        ? ` (${main.change3m > 0 ? `+${main.change3m}%` : `${main.change3m}%`} over 3 months)`
-        : ''
-    const medianPart = item.national?.median ? ` National median is ${formatRwf(item.national.median)}/kg.` : ''
+    const ch = main?.change3m
+    const title =
+      lang === 'rw'
+        ? `Igiciro cya ${name}${district ? ` · ${district}` : ''}`
+        : lang === 'fr'
+          ? `Prix : ${name}${district ? ` · ${district}` : ''}`
+          : `${name} price update${district ? ` · ${district}` : ''}`
+    const body =
+      lang === 'rw'
+        ? `${name} ubu ni ${price}/kg muri ${place}${ch ? ` (${ch > 0 ? `+${ch}%` : `${ch}%`} mu mezi 3)` : ''}.${item.national?.median ? ` Impuzandengo y'igihugu ni ${formatRwf(item.national.median)}/kg.` : ''} Reba Ibiciro ku isoko muri MuhinziAlert.`
+        : lang === 'fr'
+          ? `${name} : actuellement ${price}/kg à ${place}${ch ? ` (${ch > 0 ? `+${ch}%` : `${ch}%`} sur 3 mois)` : ''}.${item.national?.median ? ` Médiane nationale : ${formatRwf(item.national.median)}/kg.` : ''} Consultez Prix du marché dans MuhinziAlert.`
+          : `${name} is currently ${price}/kg in ${place}${ch ? ` (${ch > 0 ? `+${ch}%` : `${ch}%`} over 3 months)` : ''}.${item.national?.median ? ` National median is ${formatRwf(item.national.median)}/kg.` : ''} Check Market prices in MuhinziAlert before selling.`
     openPriceAnnouncementDraft({
-      titleEn: `${name} price update${district ? ` · ${district}` : ''}`,
-      bodyEn: `${name} is currently ${price}/kg in ${place}${trend}.${medianPart} Check Market prices in MuhinziAlert before selling.`,
+      lang,
+      title,
+      body,
       districts: district ? [district] : [],
       crops: [item.crop],
     })
@@ -196,7 +223,7 @@ export function PricesPage() {
                 onChange={(e) => changeDistrict(e.target.value)}
                 aria-label="Filter by district"
                 className={`${inputClass} w-48`}>
-                <option value="">All Rwanda (national)</option>
+                <option value="">{txt.common.allRwanda}</option>
                 {[...DISTRICTS].sort().map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -211,7 +238,7 @@ export function PricesPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search crop or market…"
+                placeholder={txt.common.searchCropOrMarket}
                 className={`${inputClass} pl-9`}
               />
             </div>
@@ -219,10 +246,10 @@ export function PricesPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" small onClick={refresh} disabled={loading}>
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> {txt.common.refresh}
             </Button>
             <Button small onClick={announceSummary} disabled={loading && !data}>
-              <Megaphone size={14} /> Announce price update
+              <Megaphone size={14} /> {txt.prices.announceUpdate}
             </Button>
           </div>
         </div>
@@ -241,31 +268,31 @@ export function PricesPage() {
         data && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">Products tracked</p>
+              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{txt.prices.productsTracked}</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums">{available.length}</p>
-              <p className="mt-0.5 text-xs text-stone-500">Retail RWF / kg</p>
+              <p className="mt-0.5 text-xs text-stone-500">{txt.prices.retailUnit}</p>
             </Card>
             <Card>
-              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">Latest market report</p>
-              <p className="mt-1 text-2xl font-extrabold">{formatMonth(data.dataAsOf)}</p>
+              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{txt.prices.latestReport}</p>
+              <p className="mt-1 text-2xl font-extrabold">{formatMonth(data.dataAsOf, lang)}</p>
               <p className="mt-0.5 truncate text-xs text-stone-500" title={data.source}>
                 {data.source}
               </p>
             </Card>
             <Card>
-              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">Highest price right now</p>
+              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{txt.prices.highestPrice}</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums">
                 {highest ? formatRwf(highest.markets[0]?.latest.price) : '—'}
               </p>
               <p className="mt-0.5 text-xs text-stone-500">
-                {highest ? `${cropLabel(highest.crop)} · ${highest.markets[0]?.market}` : 'No market data'}
+                {highest ? `${cropLabel(highest.crop, lang)} · ${highest.markets[0]?.market}` : txt.common.noData}
               </p>
             </Card>
             <Card>
-              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">Trending above 12-mo avg</p>
+              <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{txt.prices.trendingHigh}</p>
               <p className="mt-1 text-2xl font-extrabold tabular-nums">{highCount}</p>
               <p className="mt-0.5 text-xs text-stone-500">
-                {district ? `Nearest markets to ${district}` : 'Across Rwandan markets'}
+                {district ? txt.prices.nearestTo(district) : txt.prices.acrossRwanda}
               </p>
             </Card>
           </div>
@@ -282,9 +309,9 @@ export function PricesPage() {
       ) : crops.length === 0 ? (
         <Card className="py-12 text-center">
           <Store size={28} className="mx-auto text-stone-400" />
-          <p className="mt-3 text-sm font-bold">No matching crop prices</p>
+          <p className="mt-3 text-sm font-bold">{txt.prices.emptyTitle}</p>
           <p className="mt-1 text-xs text-stone-500">
-            {query ? `Nothing matched "${query}". Try another crop or market name.` : 'Market price data is not available yet.'}
+            {query ? txt.prices.emptySearch(query) : txt.prices.emptyNone}
           </p>
         </Card>
       ) : (
@@ -298,12 +325,12 @@ export function PricesPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h2 className="text-base font-extrabold">{cropLabel(item.crop)}</h2>
-                        <Badge tone={LEVEL_TONE[item.level]}>{LEVEL_LABEL[item.level]}</Badge>
+                        <h2 className="text-base font-extrabold">{cropLabel(item.crop, lang)}</h2>
+                        <Badge tone={LEVEL_TONE[item.level]}>{levelLabel(item.level)}</Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
-                        {main ? `${main.market} (${main.district})` : 'No recent market report'}
-                        {main?.distanceKm != null ? ` · ${main.distanceKm} km away` : ''}
+                        {main ? `${main.market} (${main.district})` : txt.prices.noRecentReport}
+                        {main?.distanceKm != null ? ` · ${txt.prices.kmAway(main.distanceKm)}` : ''}
                       </p>
                     </div>
 
@@ -329,25 +356,25 @@ export function PricesPage() {
                   </div>
 
                   {/* Sparkline */}
-                  {main && <Sparkline series={main.series} />}
+                  {main && <Sparkline series={main.series} lang={lang} />}
 
                   {/* Stats row */}
                   <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-2.5 text-xs dark:bg-white/[0.03]">
                     <div>
-                      <p className="text-[11px] text-stone-500">National median</p>
+                      <p className="text-[11px] text-stone-500">{txt.prices.nationalMedian}</p>
                       <p className="font-bold tabular-nums">{formatRwf(item.national?.median)}</p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-stone-500">12-mo range</p>
+                      <p className="text-[11px] text-stone-500">{txt.prices.range12m}</p>
                       <p className="font-bold tabular-nums">
                         {main ? `${main.min12.toLocaleString()}–${main.max12.toLocaleString()}` : '—'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[11px] text-stone-500">Best sell month</p>
+                      <p className="text-[11px] text-stone-500">{txt.prices.bestSellMonth}</p>
                       <p className="inline-flex items-center gap-1 font-bold">
                         <Calendar size={11} className="text-brand-600 dark:text-brand-400" />
-                        {item.bestMonth ? MONTHS[item.bestMonth - 1] : 'Steady'}
+                        {item.bestMonth ? MONTHS_SHORT[lang][item.bestMonth - 1] : txt.prices.steady}
                       </p>
                     </div>
                   </div>
@@ -357,13 +384,13 @@ export function PricesPage() {
                     <div className="mt-3 space-y-1.5 border-t border-stone-100 pt-3 dark:border-white/[0.06]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="flex items-center gap-1 text-[11px] font-bold tracking-wider text-stone-400 uppercase">
-                          <TrendingUp size={12} /> Reporting markets
+                          <TrendingUp size={12} /> {txt.prices.reportingMarkets}
                         </p>
                         <button
                           type="button"
                           onClick={() => announceCrop(item)}
                           className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 dark:bg-brand-900/40 dark:text-brand-200 dark:hover:bg-brand-900/70">
-                          <Megaphone size={11} /> Announce
+                          <Megaphone size={11} /> {txt.prices.announceOne}
                         </button>
                       </div>
                       {item.markets.map((m) => (
@@ -377,7 +404,7 @@ export function PricesPage() {
                           </span>
                           <span className="shrink-0 font-bold tabular-nums">
                             {formatRwf(m.latest.price)}
-                            <span className="ml-1 text-[11px] font-normal text-stone-400">({formatMonth(m.latest.month)})</span>
+                            <span className="ml-1 text-[11px] font-normal text-stone-400">({formatMonth(m.latest.month, lang)})</span>
                           </span>
                         </div>
                       ))}

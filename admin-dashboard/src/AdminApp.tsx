@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentType } from 'react'
 
 import { api, clearToken, getToken, setSignedOutHandler, type Overview } from './api'
 import { ApkInstallToast } from './ApkInstallToast'
+import { at, useAdminLang } from './i18n'
 import { InstallBanner } from './InstallBanner'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
 import { FeedbackPage } from './pages/FeedbackPage'
@@ -14,18 +15,18 @@ import { Shell, type NavItem } from './Shell'
 
 type PageId = 'overview' | 'prices' | 'announcements' | 'feedback' | 'ideas'
 
-const PAGES: { id: PageId; label: string; group: string; icon: LucideIcon; Component: ComponentType; subtitle: string }[] = [
-  { id: 'overview', label: 'Overview', group: 'Insights', icon: LayoutDashboard, Component: OverviewPage, subtitle: 'How farmers are using MuhinziAlert right now' },
-  { id: 'prices', label: 'Product prices', group: 'Insights', icon: Store, Component: PricesPage, subtitle: 'Retail RWF/kg crop prices across Rwandan markets' },
-  { id: 'feedback', label: 'Feedback', group: 'Listen', icon: MessageSquareHeart, Component: FeedbackPage, subtitle: 'What farmers tell you from the app' },
-  { id: 'ideas', label: 'Feature ideas', group: 'Listen', icon: Lightbulb, Component: IdeasPage, subtitle: 'Let farmers vote for what to build next' },
-  { id: 'announcements', label: 'Announcements', group: 'Reach out', icon: Megaphone, Component: AnnouncementsPage, subtitle: 'Send news and notifications to farmers' },
+const PAGE_DEFS: { id: PageId; groupKey: 'insights' | 'listen' | 'reachOut'; icon: LucideIcon; Component: ComponentType }[] = [
+  { id: 'overview', groupKey: 'insights', icon: LayoutDashboard, Component: OverviewPage },
+  { id: 'prices', groupKey: 'insights', icon: Store, Component: PricesPage },
+  { id: 'feedback', groupKey: 'listen', icon: MessageSquareHeart, Component: FeedbackPage },
+  { id: 'ideas', groupKey: 'listen', icon: Lightbulb, Component: IdeasPage },
+  { id: 'announcements', groupKey: 'reachOut', icon: Megaphone, Component: AnnouncementsPage },
 ]
 
 /** Admin pages live under #/admin/<page>. */
 const pageFromHash = (): PageId => {
   const id = window.location.hash.replace(/^#\/admin\/?/, '') as PageId
-  return PAGES.some((p) => p.id === id) ? id : 'overview'
+  return PAGE_DEFS.some((p) => p.id === id) ? id : 'overview'
 }
 
 /** Badge counts for the navigation (new feedback), refreshed on every page change. */
@@ -48,6 +49,8 @@ function useNavCounts(enabled: boolean, page: PageId) {
 export default function AdminApp() {
   const [signedIn, setSignedIn] = useState(() => !!getToken())
   const [page, setPage] = useState<PageId>(pageFromHash)
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const counts = useNavCounts(signedIn, page)
 
   useEffect(() => {
@@ -70,12 +73,12 @@ export default function AdminApp() {
       </>
     )
 
-  const current = PAGES.find((p) => p.id === page) ?? PAGES[0]
-  const items: NavItem[] = PAGES.map((p) => ({
+  const current = PAGE_DEFS.find((p) => p.id === page) ?? PAGE_DEFS[0]
+  const items: NavItem[] = PAGE_DEFS.map((p) => ({
     id: p.id,
-    label: p.label,
+    label: txt.pages[p.id].label,
     icon: p.icon,
-    group: p.group,
+    group: txt.groups[p.groupKey],
     count: p.id === 'feedback' ? counts.feedback : undefined,
   }))
   const signOut = () => {
@@ -86,7 +89,7 @@ export default function AdminApp() {
   return (
     <>
       <ApkInstallToast />
-      <Shell items={items} page={current.id} title={current.label} subtitle={current.subtitle} onSignOut={signOut}>
+      <Shell items={items} page={current.id} title={txt.pages[current.id].label} subtitle={txt.pages[current.id].subtitle} onSignOut={signOut}>
         <current.Component key={current.id} />
       </Shell>
       <InstallBanner />

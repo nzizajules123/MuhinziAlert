@@ -1,7 +1,8 @@
 import { ArrowLeft, BarChart3, Lock, Megaphone, MessageSquareHeart, ShieldCheck, Sprout } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
-import { login } from '../api'
+import { login, type Lang } from '../api'
+import { at, useAdminLang } from '../i18n'
 import { Button, ErrorNote, inputClass } from '../ui'
 
 const POINTS = [
@@ -12,6 +13,8 @@ const POINTS = [
 ]
 
 export function Login({ onSignedIn }: { onSignedIn: () => void }) {
+  const [lang, setLang] = useAdminLang()
+  const txt = at(lang)
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -43,7 +46,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
           <span className="text-lg font-extrabold tracking-tight">MuhinziAlert</span>
         </div>
         <div className="relative max-w-md">
-          <h2 className="text-4xl leading-tight font-extrabold tracking-tight">Run MuhinziAlert for every farmer in Rwanda.</h2>
+          <h2 className="text-4xl leading-tight font-extrabold tracking-tight">{txt.login.heroTitle}</h2>
           <ul className="mt-8 space-y-4">
             {POINTS.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3 text-white/85">
@@ -62,25 +65,38 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
       <section className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm space-y-6">
           <div>
-            <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md lg:hidden">
-              <Sprout size={22} />
-            </span>
-            <h1 className="text-2xl font-extrabold tracking-tight">Welcome back</h1>
-            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Sign in to the MuhinziAlert admin console.</p>
+            <div className="mb-4 flex items-center justify-between">
+              <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md lg:hidden">
+                <Sprout size={22} />
+              </span>
+              <div className="ml-auto inline-flex items-center gap-1 rounded-full bg-stone-100 p-1 dark:bg-white/10">
+                {(['en', 'rw', 'fr'] as Lang[]).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setLang(l)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold transition ${lang === l ? 'bg-brand-600 text-white' : 'text-stone-600 dark:text-stone-300'}`}>
+                    {l.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight">{txt.login.welcome}</h1>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{txt.login.subtitle}</p>
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">Admin password</span>
+            <span className="mb-1.5 block text-sm font-semibold">{txt.login.password}</span>
             <input type="password" autoComplete="current-password" required autoFocus className={`${inputClass} py-2.5`} value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           <ErrorNote error={error} />
           <Button type="submit" disabled={busy || !password} className="w-full py-3">
-            <Lock size={16} /> {busy ? 'Signing in…' : 'Sign in'}
+            <Lock size={16} /> {busy ? txt.login.signingIn : txt.login.signIn}
           </Button>
           <p className="text-xs leading-relaxed text-stone-500">The password is set on the server as ADMIN_PASSWORD. Sessions end after 12 hours or when you close the tab.</p>
           <a
             href="#/"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">
-            <ArrowLeft size={14} /> Back to MuhinziAlert website
+            <ArrowLeft size={14} /> {txt.login.backToSite}
           </a>
         </form>
       </section>

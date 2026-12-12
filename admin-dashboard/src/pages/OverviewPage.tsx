@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react'
 
 import { api, type Overview } from '../api'
 import { cropLabel, formatDate, LANG_LABELS, pick } from '../constants'
+import { at, useAdminLang } from '../i18n'
 import { BarList, Button, Card, ErrorNote, Skeleton, SplitBar, Stat } from '../ui'
 
 const pct = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0)
@@ -45,6 +46,8 @@ function OverviewSkeleton() {
 }
 
 export function OverviewPage() {
+  const [lang] = useAdminLang()
+  const txt = at(lang)
   const [data, setData] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -107,9 +110,9 @@ export function OverviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold tracking-tight">At a glance</h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-stone-500">Updated {formatDate(data.generatedAt)}</span>
+          <span className="text-xs text-stone-500">{formatDate(data.generatedAt, lang)}</span>
           <Button variant="outline" small onClick={refresh} disabled={refreshing}>
-            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Refresh
+            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> {txt.common.refresh}
           </Button>
         </div>
       </div>
@@ -183,10 +186,10 @@ export function OverviewPage() {
               Manage <ArrowRight size={13} />
             </a>
           }>
-          <BarList items={data.ideas.map((i) => ({ name: pick(i.title), count: i.votes }))} empty="No feature ideas yet. Add some under Feature ideas." format={(n) => `${n} vote${n === 1 ? '' : 's'}`} ranked />
+          <BarList items={data.ideas.map((i) => ({ name: pick(i.title, lang), count: i.votes }))} empty="No feature ideas yet. Add some under Feature ideas." format={(n) => txt.common.votes(n)} ranked />
         </Card>
         <Card icon={<Wheat size={17} />} title="Crops grown" subtitle="Farmers growing each crop">
-          <BarList items={f.byCrop.map((c) => ({ ...c, name: cropLabel(c.name) }))} empty="No crops yet" />
+          <BarList items={f.byCrop.map((c) => ({ ...c, name: cropLabel(c.name, lang) }))} empty="No crops yet" />
         </Card>
       </div>
     </div>
