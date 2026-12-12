@@ -47,7 +47,7 @@ const {
   where,
 } = require('firebase/firestore');
 
-const { sendAfricasTalkingSms } = require('./africasTalking');
+const { getActiveSmsProvider, sendAfricasTalkingSms } = require('./africasTalking');
 const { handleUssdRequest } = require('./ussdHandler');
 const aiProxy = require('./aiProxy');
 const { checkAdmin, checkAppKey, rateLimit } = require('./security');
@@ -450,6 +450,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         service: "MuhinziAlert Africa's Talking USSD (*384*7507#) & SMS Server",
         username: process.env.AFRICASTALKING_USERNAME || 'sandbox',
+        smsProvider: getActiveSmsProvider(),
         firebaseProject: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'memory',
         fcmConfigured: fcmPush.isConfigured(),
       })
