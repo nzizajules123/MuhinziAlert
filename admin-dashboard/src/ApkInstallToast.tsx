@@ -14,10 +14,19 @@ const APK_DOWNLOAD_URL =
 const DISMISS_KEY = `muhinzi_admin_apk_toast_dismissed_${APK_VERSION}`
 const SNOOZE_MS = 7 * 86400000
 
+const isStandaloneApp = () =>
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+  window.matchMedia('(display-mode: fullscreen)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+  document.referrer.startsWith('android-app://') ||
+  /; wv\)/i.test(navigator.userAgent)
+
 const snoozed = () => Date.now() - Number(localStorage.getItem(DISMISS_KEY) || 0) < SNOOZE_MS
 
-/** Compact top-bar button that always lets users download the Android APK. */
+/** Compact top-bar button that lets browser visitors download the Android APK. Hidden when running as an installed app. */
 export function InstallApkButton({ compact = false }: { compact?: boolean }) {
+  if (isStandaloneApp()) return null
   return (
     <a
       href={APK_DOWNLOAD_URL}
@@ -36,7 +45,7 @@ export function ApkInstallToast() {
   const [hidden, setHidden] = useState(snoozed)
   const [started, setStarted] = useState(false)
 
-  if (hidden) return null
+  if (hidden || isStandaloneApp()) return null
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()))

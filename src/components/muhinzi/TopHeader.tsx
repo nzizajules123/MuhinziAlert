@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { Bell, ChevronDown, Download, MapPin } from 'lucide-react-native';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { INSTALL_APK_COPY, triggerApkDownload } from '@/components/muhinzi/InstallAppToast';
+import { INSTALL_APK_COPY, isRunningAsInstalledApp, triggerApkDownload } from '@/components/muhinzi/InstallAppToast';
 
 import { Radius, Shadows, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
@@ -49,7 +49,7 @@ export function TopHeader({ title }: { title?: string }) {
       </View>
 
       <View style={styles.rightActions}>
-        {Platform.OS === 'web' && (
+        {!isRunningAsInstalledApp() && (
           <Pressable
             style={({ pressed }) => [styles.apkButton, pressed && styles.pressed]}
             onPress={() => triggerApkDownload()}

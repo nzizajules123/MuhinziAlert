@@ -46,8 +46,26 @@ export const INSTALL_APK_COPY: Record<
   },
 };
 
+/** True when running on native or inside an installed PWA / Android WebView / TWA. */
+export function isRunningAsInstalledApp(): boolean {
+  if (Platform.OS !== 'web') return true;
+  if (typeof window === 'undefined') return true;
+  try {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      document.referrer.startsWith('android-app://') ||
+      /; wv\)/i.test(window.navigator.userAgent)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isSnoozed(): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return true;
+  if (isRunningAsInstalledApp()) return true;
   try {
     const raw = window.localStorage.getItem(DISMISS_KEY);
     if (!raw) return false;
@@ -91,7 +109,7 @@ export function InstallAppToast() {
   const [hidden, setHidden] = useState<boolean>(isSnoozed);
   const [started, setStarted] = useState(false);
 
-  if (Platform.OS !== 'web' || hidden) {
+  if (hidden || isRunningAsInstalledApp()) {
     return null;
   }
 
