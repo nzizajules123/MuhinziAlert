@@ -6,10 +6,10 @@ import { useApp } from '@/context/AppContext';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 import { LanguageCode } from '@/types/app';
 
-export const APK_VERSION = '1.0.1';
+export const APK_VERSION = '1.0.2';
 const APK_FILENAME = `MuhinziAlert-${APK_VERSION}.apk`;
 const DEFAULT_APK_URL =
-  'https://expo.dev/artifacts/eas/HJUfVF2s_fAMll20wawI-mkjV1Y44-2tmMBcgECGm8s.apk';
+  'https://expo.dev/artifacts/eas/PAXYDILFexKYngabnTJ--e0gFMseYqI8EuTnxZ6PPsU.apk';
 export const APK_DOWNLOAD_URL =
   (process.env.EXPO_PUBLIC_APK_DOWNLOAD_URL || '').trim() || DEFAULT_APK_URL;
 
