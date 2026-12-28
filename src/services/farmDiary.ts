@@ -33,11 +33,19 @@ export interface FarmRecord {
   /** YYYY-MM-DD */
   date: string;
   kind: RecordKind;
+  domain?: 'crop' | 'livestock' | 'tree';
   category?: CostCategory;
+  /** Livestock quick-log subtype */
+  activityType?: 'milk' | 'eggs' | 'weight' | 'treatment' | 'breeding' | 'mortality' | 'tree_yield';
+  /** Food safety: do not sell milk/eggs/meat until this date (YYYY-MM-DD) */
+  withdrawalUntil?: string;
   /** RWF: money spent (cost) or received (sale) */
   amount?: number;
   /** kg harvested or sold */
   quantityKg?: number;
+  /** liters (milk), trays (eggs), etc. */
+  productionQty?: number;
+  productionUnit?: string;
   note?: string;
   createdAt: string;
 }

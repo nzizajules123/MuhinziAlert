@@ -12,7 +12,7 @@ import {
   setFollowUpTask,
 } from '@/services/followUps';
 import { diagnosePlant, diagnosisToText, PlantPhoto, savePlantScan, uploadPlantPhoto } from '@/services/plantDoctor';
-import { AlertItem, ChatMessage, FarmProfile, PlantDiagnosis, WeatherData } from '@/types/app';
+import { AlertItem, ChatMessage, FarmProfile, PlantDiagnosis, ScannerDomain, WeatherData } from '@/types/app';
 
 export interface ChatContext {
   profile: FarmProfile;
@@ -66,8 +66,9 @@ export async function answerPhoto(params: {
   chatId: string;
   ctx: ChatContext;
   followUp?: FollowUp | null;
+  domain?: ScannerDomain;
 }): Promise<PhotoAnswer> {
-  const { photo, note, chatId, ctx, followUp } = params;
+  const { photo, note, chatId, ctx, followUp, domain } = params;
   const lang = ctx.profile.language;
 
   const [uploaded, diagnosis] = await Promise.all([
@@ -77,6 +78,7 @@ export async function answerPhoto(params: {
       profile: ctx.profile,
       weather: ctx.weather,
       note,
+      domain,
       previous: followUp ? { diagnosis: followUp.previous, date: followUp.diagnosedOn } : undefined,
     }),
   ]);
@@ -91,7 +93,7 @@ export async function answerPhoto(params: {
 
   // Only the follow-up check gets a "better / same / worse" verdict
   const result: PlantDiagnosis = followUp ? diagnosis : { ...diagnosis, progress: undefined, progressNote: undefined };
-  if (uploaded) savePlantScan({ profile: ctx.profile, image: uploaded, diagnosis: result, chatId });
+  if (uploaded) savePlantScan({ profile: ctx.profile, image: uploaded, diagnosis: result, chatId, domain });
 
   if (followUp) {
     await completeFollowUp(followUp.id, result.progress ?? 'unknown');

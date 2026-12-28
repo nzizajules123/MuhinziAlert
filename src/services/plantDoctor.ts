@@ -172,28 +172,41 @@ export async function diagnosePlant(params: {
   profile: FarmProfile;
   weather: WeatherData;
   note?: string;
-  /** Follow-up check: the earlier diagnosis of the same plant, to say if it is getting better */
+  domain?: 'crop' | 'livestock' | 'tree';
+  /** Follow-up check: the earlier diagnosis of the same plant/animal/tree, to say if it is getting better */
   previous?: { diagnosis: PlantDiagnosis; date: string };
 }): Promise<PlantDiagnosis | null> {
-  const { photo, profile, weather, note, previous } = params;
+  const { photo, profile, weather, note, previous, domain = 'crop' } = params;
   const telemetry = computeFarmTelemetry(profile.district, weather, profile.language);
   const languageName = profile.language === 'rw' ? 'Kinyarwanda' : profile.language === 'fr' ? 'French' : 'English';
   const crops = profile.crops.map((c) => getCropDisplayName(c, 'en')).join(', ');
 
+  const domainSystem =
+    domain === 'livestock'
+      ? `You are a veterinary first-aid assistant helping livestock farmers (aborozi) in Rwanda. ` +
+        `SAFETY RULES: Provide preliminary first-aid, hygiene, isolation, and hydration steps ONLY. ` +
+        `NEVER prescribe restricted drugs, antibiotics, or exact medication dosages, and NEVER claim to replace a licensed veterinarian. ` +
+        `Always recommend contacting the local Sector Veterinary Officer urgently for severe signs (fever, sudden death, lesions, breathing trouble, abortion). ` +
+        `Consider diseases common in Rwanda (Foot-and-Mouth Disease, Rift Valley Fever, Newcastle disease, African swine fever, mastitis, ticks, worms). ` +
+        `Put the animal species in the "plant" field. `
+      : domain === 'tree'
+        ? `You are an agroforestry and tree health specialist helping farmers in Rwanda. ` +
+          `Examine leaves, bark, trunk/stem, roots, or fruit in the photo for fungal rot, borers, nutrient deficiencies, drought stress, or slope erosion damage. ` +
+          `Put the tree species in the "plant" field. `
+        : `You are an expert plant pathologist and agronomist helping smallholder farmers in Rwanda. ` +
+          `Crops grown: ${crops}. ` +
+          `Consider diseases common in Rwanda (e.g. bean anthracnose, angular leaf spot, maize streak virus, maize lethal necrosis, ` +
+          `fall armyworm, northern leaf blight, potato late blight, bacterial wilt, cassava mosaic and brown streak disease). `;
+
   const system =
-    `You are an expert plant pathologist and agronomist helping smallholder farmers in Rwanda. ` +
-    `Farm: ${profile.district} district (${telemetry.zone.name.en}, ${telemetry.zone.altitude}), crops grown: ${crops}. ` +
+    domainSystem +
+    `Farm: ${profile.district} district (${telemetry.zone.name.en}, ${telemetry.zone.altitude}). ` +
     `Current weather: ${weather.temperature}°C, ${weather.rainChance}% rain chance, ${telemetry.cumulativeRainMm}mm over 7 days, ` +
     `season: ${telemetry.seasonName}, disease pressure: ${telemetry.diseaseRiskLabel}. ` +
-    `Look carefully at the photo and identify the plant and any disease, pest damage, nutrient deficiency or water stress. ` +
-    `Consider diseases common in Rwanda (e.g. bean anthracnose, angular leaf spot, maize streak virus, maize lethal necrosis, ` +
-    `fall armyworm, northern leaf blight, potato late blight, bacterial wilt, cassava mosaic and brown streak disease). ` +
-    `Be honest about uncertainty: if the photo is blurry, not a plant, or the cause is unclear, set unclear=true and confidence=low, and explain what photo to take instead. ` +
-    `Give practical, affordable steps a Rwandan smallholder can do: what to do today, organic/cultural options, and chemical options ` +
-    `with the active ingredient, a safety note (protective gear, follow the label, pre-harvest interval) and no exact brand claims. ` +
-    `Also set problemKey to the short common English name of the problem in lowercase (e.g. "fall armyworm", "bean anthracnose", "nitrogen deficiency"; "healthy" if healthy, "unknown" if unclear), always in English. ` +
+    `Be honest about uncertainty: if the photo is blurry or unclear, set unclear=true and confidence=low, and explain what photo to take instead. ` +
+    `Also set problemKey to the short common English name of the problem in lowercase ("healthy" if healthy, "unknown" if unclear), always in English. ` +
     (previous
-      ? `FOLLOW-UP CHECK: on ${previous.date} this same plant was diagnosed with "${previous.diagnosis.problem}" ` +
+      ? `FOLLOW-UP CHECK: on ${previous.date} this was diagnosed with "${previous.diagnosis.problem}" ` +
         `(severity ${previous.diagnosis.severity}; symptoms: ${previous.diagnosis.symptoms.join('; ')}). ` +
         `Compare the new photo with that: set progress to better, same or worse (unknown if you can't tell), ` +
         `and progressNote to one or two sentences on what changed and what to do next. `
@@ -207,7 +220,15 @@ export async function diagnosePlant(params: {
         role: 'user',
         parts: [
           { inline_data: { mime_type: photo.mimeType, data: photo.base64 } },
-          { text: note?.trim() ? `Farmer's note: ${note.trim()}` : 'What is wrong with this plant and how do I cure it?' },
+          {
+            text:
+              note?.trim() ||
+              (domain === 'livestock'
+                ? 'What first-aid steps should I take for this animal and should I call a vet?'
+                : domain === 'tree'
+                  ? 'What is affecting this tree and how can I care for it?'
+                  : 'What is wrong with this plant and how do I cure it?'),
+          },
         ],
       },
     ],
@@ -242,13 +263,15 @@ export async function savePlantScan(params: {
   image: UploadedImage;
   diagnosis: PlantDiagnosis;
   chatId: string;
+  domain?: 'crop' | 'livestock' | 'tree';
 }): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
-  const { profile, image, diagnosis, chatId } = params;
+  const { profile, image, diagnosis, chatId, domain = 'crop' } = params;
   try {
     const now = new Date();
     const ref = await addDoc(collection(db, 'plantScans'), {
+      domain,
       farmerId: farmerIdOf(profile),
       district: profile.district,
       sector: profile.sector,
@@ -259,6 +282,7 @@ export async function savePlantScan(params: {
       displayUrl: image.displayUrl,
       thumbUrl: image.thumbUrl,
       plant: diagnosis.plant,
+      subject: diagnosis.plant,
       problem: diagnosis.problem,
       // Groups reports from neighbours for disease alerts ("<district>|<week>")
       problemKey: diagnosis.problemKey || diagnosis.problem.toLowerCase(),

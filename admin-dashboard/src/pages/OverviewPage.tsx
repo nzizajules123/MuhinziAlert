@@ -192,6 +192,12 @@ export function OverviewPage() {
           <BarList items={f.byCrop.map((c) => ({ ...c, name: cropLabel(c.name, lang) }))} empty="No crops yet" />
         </Card>
       </div>
+
+      {f.byMode && f.byMode.length > 0 && (
+        <Card icon={<Sprout size={17} />} title="Farmers by farm mode" subtitle="Aggregate totals only (crops, livestock, trees, mixed)">
+          <SplitBar items={f.byMode} empty="No mode data yet" />
+        </Card>
+      )}
     </div>
   )
 }

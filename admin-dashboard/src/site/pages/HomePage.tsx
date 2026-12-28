@@ -186,19 +186,26 @@ export function HomePage() {
             {/* Primary CTAs */}
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <a
+                href="#/app"
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-lime-400 to-emerald-400 px-6 py-4 text-sm font-extrabold text-forest-950 shadow-xl shadow-lime-400/25 transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98]">
+                <Smartphone size={18} strokeWidth={2.5} />
+                Open Farmer Web App
+              </a>
+
+              <a
                 href={APK_DOWNLOAD_URL}
                 download={APK_FILENAME}
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-lime-400 to-emerald-400 px-6 py-4 text-sm font-extrabold text-forest-950 shadow-xl shadow-lime-400/25 transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98]">
-                <Download size={18} strokeWidth={2.5} />
-                Download Android APK (v{APK_VERSION})
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-forest-950/65 px-5 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:border-lime-300/50 hover:bg-forest-900/80">
+                <Download size={17} className="text-lime-300" />
+                Download APK (v{APK_VERSION})
               </a>
 
               <a
                 href="#/how-it-works"
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-forest-950/55 px-5 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:border-lime-300/50 hover:bg-forest-900/75">
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:border-lime-300/40 hover:bg-white/15">
                 <PhoneCall size={17} className="text-lime-300" />
-                Join via USSD {USSD_CODE}
+                USSD {USSD_CODE}
               </a>
             </div>
 

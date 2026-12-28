@@ -251,4 +251,18 @@ async function getPrices({ district, crops }) {
   return { source: SOURCE, dataAsOf: t.latestMonth, district: district || '', crops: results };
 }
 
-module.exports = { getPrices, cropIdOf, CROPS };
+const LIVESTOCK_AND_TREE_PRODUCTS = [
+  { id: 'milk', domain: 'livestock', label: { en: 'Fresh Milk', rw: 'Amata', fr: 'Lait frais' }, unit: 'liter', currency: 'RWF', refPrice: 450 },
+  { id: 'eggs', domain: 'livestock', label: { en: 'Eggs (tray of 30)', rw: 'Amagi (tirayi 30)', fr: 'Œufs (plateau 30)' }, unit: 'tray', currency: 'RWF', refPrice: 4800 },
+  { id: 'beef_live', domain: 'livestock', label: { en: 'Cattle (live weight)', rw: 'Inka (ibiro)', fr: 'Bovin (poids vif)' }, unit: 'kg', currency: 'RWF', refPrice: 2400 },
+  { id: 'goat_live', domain: 'livestock', label: { en: 'Goat (live weight)', rw: 'Ihene (ibiro)', fr: 'Chèvre (poids vif)' }, unit: 'kg', currency: 'RWF', refPrice: 2600 },
+  { id: 'pork_live', domain: 'livestock', label: { en: 'Pig (live weight)', rw: 'Ingurube (ibiro)', fr: 'Porc (poids vif)' }, unit: 'kg', currency: 'RWF', refPrice: 2300 },
+  { id: 'chicken_live', domain: 'livestock', label: { en: 'Chicken (broiler/local)', rw: 'Inkoko', fr: 'Poulet' }, unit: 'bird', currency: 'RWF', refPrice: 6500 },
+  { id: 'hay_fodder', domain: 'livestock', label: { en: 'Napier Grass / Hay', rw: 'Ubwatsi / Isaso', fr: 'Fourrage / Foin' }, unit: 'bundle', currency: 'RWF', refPrice: 1200 },
+  { id: 'avocado_seedling', domain: 'tree', label: { en: 'Grafted Avocado Seedling', rw: 'Ingemwe y’avoka', fr: 'Plant d’avocatier greffé' }, unit: 'seedling', currency: 'RWF', refPrice: 1500 },
+  { id: 'mango_seedling', domain: 'tree', label: { en: 'Grafted Mango Seedling', rw: 'Ingemwe y’umwembe', fr: 'Plant de manguier greffé' }, unit: 'seedling', currency: 'RWF', refPrice: 1800 },
+  { id: 'macadamia_seedling', domain: 'tree', label: { en: 'Macadamia Seedling', rw: 'Ingemwe ya macadamia', fr: 'Plant de macadamia' }, unit: 'seedling', currency: 'RWF', refPrice: 2500 },
+  { id: 'grevillea_seedling', domain: 'tree', label: { en: 'Grevillea Agroforestry Seedling', rw: 'Ingemwe ya gereveriya', fr: 'Plant de grevillea' }, unit: 'seedling', currency: 'RWF', refPrice: 300 },
+];
+
+module.exports = { getPrices, cropIdOf, CROPS, LIVESTOCK_AND_TREE_PRODUCTS };

@@ -41,14 +41,21 @@ async function loadScans(db, district) {
   return scans;
 }
 
+function clearOutbreakCache(district) {
+  if (district) cache.delete(district);
+  else cache.clear();
+}
+
 /** Groups recent problem reports in a district. `farmerId` (the caller) is never counted as a neighbour. */
-async function getOutbreaks(db, { district, sector, farmerId }) {
+async function getOutbreaks(db, { district, sector, farmerId, domain }) {
   if (!district) return { district: '', items: [] };
   const since = Date.now() - 21 * 86400000;
   const scans = await loadScans(db, district);
   const groups = new Map();
 
   for (const scan of scans) {
+    const scanDomain = scan.domain || 'crop';
+    if (domain && domain !== 'all' && scanDomain !== domain) continue;
     const d = scan.diagnosis || {};
     if (scan.healthy || d.unclear || scan.confidence === 'low') continue;
     const when = scanDate(scan);
@@ -56,10 +63,12 @@ async function getOutbreaks(db, { district, sector, farmerId }) {
     const key = normalizeKey(scan.problemKey || scan.problem);
     if (IGNORED.has(key)) continue;
 
+    const groupKey = `${scanDomain}:${key}`;
     const g =
-      groups.get(key) ||
+      groups.get(groupKey) ||
       {
         key,
+        domain: scanDomain,
         names: {},
         plants: new Set(),
         kind: scan.kind || 'unknown',
@@ -78,7 +87,7 @@ async function getOutbreaks(db, { district, sector, farmerId }) {
       g.farmers.add(scan.farmerId || `anon-${g.reports}`);
       if (sector && scan.sector === sector) g.sectorFarmers.add(scan.farmerId || `anon-${g.reports}`);
     }
-    if (scan.plant) g.plants.add(String(scan.plant));
+    if (scan.plant || scan.subject) g.plants.add(String(scan.plant || scan.subject));
     const lang = scan.language || 'en';
     if (scan.problem && !g.names[lang]) g.names[lang] = String(scan.problem).slice(0, 60);
     if (SEVERITY_RANK[scan.severity] > SEVERITY_RANK[g.severity]) g.severity = scan.severity;
@@ -88,7 +97,7 @@ async function getOutbreaks(db, { district, sector, farmerId }) {
     if (!g.prevention[lang] && (prevention.length || now.length)) {
       g.prevention[lang] = [...now.slice(0, 2), ...prevention.slice(0, 3)].map((x) => String(x).slice(0, 200));
     }
-    groups.set(key, g);
+    groups.set(groupKey, g);
   }
 
   const items = [...groups.values()]
@@ -97,6 +106,7 @@ async function getOutbreaks(db, { district, sector, farmerId }) {
       const inSector = g.sectorFarmers.size;
       return {
         key: g.key,
+        domain: g.domain,
         names: g.names,
         plants: [...g.plants].slice(0, 4),
         kind: g.kind,
@@ -113,7 +123,7 @@ async function getOutbreaks(db, { district, sector, farmerId }) {
     })
     .sort((a, b) => Number(b.alert) - Number(a.alert) || b.neighbours - a.neighbours || b.lastReportedAt.localeCompare(a.lastReportedAt));
 
-  return { district, sector: sector || '', weeks: recentWeekIds(3), generatedAt: new Date().toISOString(), items };
+  return { district, sector: sector || '', domain: domain || 'all', weeks: recentWeekIds(3), generatedAt: new Date().toISOString(), items };
 }
 
-module.exports = { getOutbreaks, normalizeKey };
+module.exports = { getOutbreaks, normalizeKey, clearOutbreakCache };

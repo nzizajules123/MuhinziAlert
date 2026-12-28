@@ -36,7 +36,17 @@ import {
   getSectorsByLocation,
   getVillagesByLocation,
 } from '@/services/rwandaLocations';
-import { CropId, PresetCropId } from '@/types/app';
+import { LIVESTOCK_SPECS } from '@/services/livestock';
+import { TREE_SPECS } from '@/services/trees';
+import {
+  CropId,
+  FarmMode,
+  LivestockProfile,
+  LivestockSpecies,
+  PresetCropId,
+  TreePlot,
+  TreeSpecies,
+} from '@/types/app';
 import { makeStyles, useColors } from '@/context/ThemeContext';
 
 const CROP_ITEMS: { id: PresetCropId; icon: 'wheat' | 'leaf' | 'potato' | 'cassava' }[] = [
@@ -82,21 +92,42 @@ const SIZE_COPY = {
   },
 } as const;
 
+const MODE_ITEMS: { id: FarmMode; label: Record<'en' | 'rw' | 'fr', string> }[] = [
+  { id: 'crops', label: { en: 'Crops', rw: 'Imyaka', fr: 'Cultures' } },
+  { id: 'livestock', label: { en: 'Livestock (Aborozi)', rw: 'Ubworozi (Aborozi)', fr: 'Élevage' } },
+  { id: 'trees', label: { en: 'Trees & Agroforestry', rw: 'Ibiti n’amashyamba', fr: 'Arbres & Agroforesterie' } },
+];
+
+const LIVESTOCK_SPECIES_LIST: LivestockSpecies[] = ['cattle', 'goats', 'poultry', 'pigs', 'sheep', 'rabbits'];
+const TREE_SPECIES_LIST: TreeSpecies[] = ['avocado', 'mango', 'citrus', 'macadamia', 'tree_tomato', 'grevillea', 'eucalyptus', 'coffee', 'banana'];
+
 export default function FarmSetupScreen() {
   const Colors = useColors();
   const styles = useStyles();
   const router = useRouter();
   const { profile, completeOnboarding } = useApp();
   const dict = t(profile.language);
+  const lang = profile.language === 'rw' ? 'rw' : profile.language === 'fr' ? 'fr' : 'en';
 
   const [province, setProvince] = useState(profile.province || 'North');
   const [district, setDistrict] = useState(profile.district || 'Musanze');
   const [sector, setSector] = useState(profile.sector || 'Muhoza');
   const [cell, setCell] = useState(profile.cell || 'Cyabararika');
   const [village, setVillage] = useState(profile.village || 'Buhuye');
+  const [selectedModes, setSelectedModes] = useState<FarmMode[]>(
+    profile.modes && profile.modes.length > 0 ? profile.modes : ['crops']
+  );
   const [selectedCrops, setSelectedCrops] = useState<CropId[]>(
     profile.crops.length > 0 ? profile.crops : ['maize', 'beans']
   );
+  const [livestockProfiles, setLivestockProfiles] = useState<LivestockProfile[]>(
+    profile.livestockProfiles ?? []
+  );
+  const [newSpecies, setNewSpecies] = useState<LivestockSpecies>('cattle');
+  const [newHeadcount, setNewHeadcount] = useState('2');
+  const [treePlots, setTreePlots] = useState<TreePlot[]>(profile.treePlots ?? []);
+  const [newTreeSpecies, setNewTreeSpecies] = useState<TreeSpecies>('avocado');
+  const [newTreeCount, setNewTreeCount] = useState('10');
   const [customCropInput, setCustomCropInput] = useState('');
   const [farmSizeText, setFarmSizeText] = useState(
     profile.farmSize && profile.farmSize > 0 ? String(profile.farmSize) : '10'
@@ -190,6 +221,46 @@ export default function FarmSetupScreen() {
     setVillage(nextVillages[0] ?? '');
   };
 
+  const toggleMode = (mode: FarmMode) => {
+    setSelectedModes((prev) => {
+      if (prev.includes(mode)) {
+        return prev.length > 1 ? prev.filter((m) => m !== mode) : prev;
+      }
+      return [...prev, mode];
+    });
+  };
+
+  const handleAddLivestock = () => {
+    const count = Math.max(1, Number(newHeadcount) || 1);
+    const defaultPurpose = newSpecies === 'poultry' ? 'eggs' : newSpecies === 'cattle' ? 'dairy' : 'dual';
+    const defaultHousing = newSpecies === 'poultry' ? 'coop' : newSpecies === 'rabbits' ? 'hutch' : 'zero-grazing';
+    setLivestockProfiles((prev) => [
+      ...prev,
+      {
+        id: `lv-${Date.now()}`,
+        species: newSpecies,
+        purpose: defaultPurpose,
+        headcount: count,
+        housing: defaultHousing,
+      },
+    ]);
+  };
+
+  const handleAddTreePlot = () => {
+    const count = Math.max(1, Number(newTreeCount) || 1);
+    setTreePlots((prev) => [
+      ...prev,
+      {
+        id: `tr-${Date.now()}`,
+        species: newTreeSpecies,
+        count,
+        plantedDate: new Date().toISOString().split('T')[0],
+        plotType: 'agroforestry',
+        slopeRisk: 'low',
+      },
+    ]);
+  };
+
   const toggleCrop = (cropId: CropId) => {
     setSelectedCrops((prev) => {
       if (prev.includes(cropId)) {
@@ -222,7 +293,10 @@ export default function FarmSetupScreen() {
         sector,
         cell,
         village,
+        modes: selectedModes,
         crops: selectedCrops,
+        livestockProfiles: selectedModes.includes('livestock') ? livestockProfiles : [],
+        treePlots: selectedModes.includes('trees') ? treePlots : [],
         farmSize: parsedFarmSize,
         farmSizeUnit: parsedFarmSize ? farmSizeUnit : undefined,
       });
@@ -338,8 +412,150 @@ export default function FarmSetupScreen() {
           </View>
         </View>
 
+        {/* Farm Modes (Crops / Livestock / Trees) */}
+        <Text style={styles.cropHeading}>
+          {lang === 'rw'
+            ? 'Hitamo ubwoko bw’ubuhinzi / ubworozi'
+            : lang === 'fr'
+              ? 'Que pratiquez-vous ?'
+              : 'What do you farm?'}
+        </Text>
+        <View style={styles.modeRow}>
+          {MODE_ITEMS.map((m) => {
+            const active = selectedModes.includes(m.id);
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => toggleMode(m.id)}
+                style={[styles.presetChip, active && styles.presetChipActive]}>
+                <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>
+                  {m.label[lang]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {selectedModes.includes('livestock') && (
+          <View style={styles.customCropCard}>
+            <Text style={styles.customCropLabel}>
+              {lang === 'rw'
+                ? 'Amatungo yawe (Aborozi)'
+                : lang === 'fr'
+                  ? 'Votre troupeau / élevage'
+                  : 'Your livestock herd / flock'}
+            </Text>
+            <View style={styles.modeRow}>
+              {LIVESTOCK_SPECIES_LIST.map((sp) => (
+                <Pressable
+                  key={sp}
+                  onPress={() => setNewSpecies(sp)}
+                  style={[styles.presetChip, newSpecies === sp && styles.presetChipActive]}>
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      newSpecies === sp && styles.presetChipTextActive,
+                    ]}>
+                    {LIVESTOCK_SPECS[sp].label[lang]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.customInputRow}>
+              <TextInput
+                value={newHeadcount}
+                onChangeText={setNewHeadcount}
+                keyboardType="number-pad"
+                placeholder={lang === 'rw' ? 'Umubare' : lang === 'fr' ? 'Nombre' : 'Headcount'}
+                placeholderTextColor={Colors.textMuted}
+                style={styles.customInput}
+              />
+              <Pressable style={styles.addCropBtn} onPress={handleAddLivestock}>
+                <Plus size={16} color={Colors.textWhite} strokeWidth={2.6} />
+                <Text style={styles.addCropBtnText}>{dict.addCropBtn}</Text>
+              </Pressable>
+            </View>
+            {livestockProfiles.length > 0 && (
+              <View style={styles.customChipsRow}>
+                {livestockProfiles.map((lp) => (
+                  <View key={lp.id} style={styles.customChip}>
+                    <Text style={styles.customChipText}>
+                      {LIVESTOCK_SPECS[lp.species].label[lang]} · {lp.headcount}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setLivestockProfiles((prev) => prev.filter((x) => x.id !== lp.id))
+                      }
+                      hitSlop={8}>
+                      <X size={14} color={Colors.primaryDark} strokeWidth={2.6} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
+        {selectedModes.includes('trees') && (
+          <View style={styles.customCropCard}>
+            <Text style={styles.customCropLabel}>
+              {lang === 'rw'
+                ? 'Ibiti n’amashyamba yawe'
+                : lang === 'fr'
+                  ? 'Vos arbres et parcelles agroforestières'
+                  : 'Your trees & orchard plots'}
+            </Text>
+            <View style={styles.modeRow}>
+              {TREE_SPECIES_LIST.map((sp) => (
+                <Pressable
+                  key={sp}
+                  onPress={() => setNewTreeSpecies(sp)}
+                  style={[styles.presetChip, newTreeSpecies === sp && styles.presetChipActive]}>
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      newTreeSpecies === sp && styles.presetChipTextActive,
+                    ]}>
+                    {TREE_SPECS[sp].label[lang]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.customInputRow}>
+              <TextInput
+                value={newTreeCount}
+                onChangeText={setNewTreeCount}
+                keyboardType="number-pad"
+                placeholder={lang === 'rw' ? 'Umubare w’ibiti' : lang === 'fr' ? 'Nombre' : 'Tree count'}
+                placeholderTextColor={Colors.textMuted}
+                style={styles.customInput}
+              />
+              <Pressable style={styles.addCropBtn} onPress={handleAddTreePlot}>
+                <Plus size={16} color={Colors.textWhite} strokeWidth={2.6} />
+                <Text style={styles.addCropBtnText}>{dict.addCropBtn}</Text>
+              </Pressable>
+            </View>
+            {treePlots.length > 0 && (
+              <View style={styles.customChipsRow}>
+                {treePlots.map((tp) => (
+                  <View key={tp.id} style={styles.customChip}>
+                    <Text style={styles.customChipText}>
+                      {TREE_SPECS[tp.species].label[lang]} · {tp.count}
+                    </Text>
+                    <Pressable
+                      onPress={() => setTreePlots((prev) => prev.filter((x) => x.id !== tp.id))}
+                      hitSlop={8}>
+                      <X size={14} color={Colors.primaryDark} strokeWidth={2.6} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
         {/* Crop Multi-Select Grid */}
-        <Text style={styles.cropHeading}>{dict.whatDoYouGrow}</Text>
+        <Text style={[styles.cropHeading, { marginTop: 18 }]}>{dict.whatDoYouGrow}</Text>
         <View style={styles.cropGrid}>
           {CROP_ITEMS.map((item) => {
             const active = selectedCrops.includes(item.id);
@@ -645,6 +861,12 @@ const useStyles = makeStyles((Colors) =>
     fontWeight: '800',
     color: Colors.textPrimary,
     marginBottom: 12,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
   },
   cropGrid: {
     flexDirection: 'row',

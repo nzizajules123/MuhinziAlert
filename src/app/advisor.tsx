@@ -95,7 +95,9 @@ export default function AdvisorScreen() {
   const dict = t(profile.language);
   const text = tt(profile.language);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const params = useLocalSearchParams<{ followup?: string; photo?: string }>();
+  const params = useLocalSearchParams<{ followup?: string; photo?: string; domain?: string }>();
+  const activeDomain =
+    params.domain === 'livestock' || params.domain === 'tree' ? params.domain : 'crop';
   const online = useOnline();
   /** Set when the farmer came to take the follow-up photo of a sick plant */
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
@@ -356,7 +358,14 @@ export default function AdvisorScreen() {
     setScanning(true);
     try {
       // Upload + diagnosis at the same time; plans a follow-up photo when the plant is sick
-      const answer = await answerPhoto({ photo, note, chatId, ctx: chatCtx, followUp: activeFollowUp });
+      const answer = await answerPhoto({
+        photo,
+        note,
+        chatId,
+        ctx: chatCtx,
+        followUp: activeFollowUp,
+        domain: activeDomain,
+      });
       if (answer.imageUrl) {
         // Keep the hosted copy so the photo still shows after the phone clears its cache
         setMessages((prev) => prev.map((m) => (m.id === userMsg.id ? { ...m, imageUrl: answer.imageUrl } : m)));

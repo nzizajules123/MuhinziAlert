@@ -1,6 +1,6 @@
 /** Talks to the MuhinziAlert backend's /admin routes with the signed-in session. */
 
-export const API_URL = (import.meta.env.VITE_API_URL || 'https://muhinzialert-ussd-production.up.railway.app').replace(/\/+$/, '')
+export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
 const TOKEN_KEY = 'muhinzi_admin_token'
 
@@ -70,6 +70,7 @@ export interface Overview {
     byDistrict: Count[]
     byCrop: Count[]
     byLanguage: Count[]
+    byMode?: Count[]
   }
   scans: { last30Days: number; sick: number; topProblems: Count[]; byDistrict: Count[] }
   feedback: { total: number; new: number; averageRating: number | null; byCategory: Count[] }
@@ -83,7 +84,7 @@ export interface Announcement {
   body: Localized
   link: string | null
   priority: 'normal' | 'important'
-  target: { districts: string[]; crops: string[] }
+  target: { districts: string[]; crops: string[]; modes?: string[] }
   active: boolean
   expiresAt: string | null
   createdAt: string

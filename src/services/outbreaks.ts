@@ -10,6 +10,7 @@ import { AlertItem, FarmProfile, LanguageCode } from '@/types/app';
 
 export interface OutbreakItem {
   key: string;
+  domain?: 'crop' | 'livestock' | 'tree';
   /** Problem name as farmers' AI checks wrote it, by language */
   names: Record<string, string>;
   plants: string[];
@@ -31,6 +32,7 @@ export interface OutbreakItem {
 export interface OutbreakReport {
   district: string;
   sector: string;
+  domain?: string;
   weeks: string[];
   generatedAt: string;
   items: OutbreakItem[];
@@ -42,12 +44,14 @@ const L = (lang: LanguageCode, en: string, rw: string, fr: string) => (lang === 
 
 /** Latest reports for the farmer's district (from the server, or the saved copy when offline). */
 export async function fetchOutbreaks(
-  profile: FarmProfile
+  profile: FarmProfile,
+  domain: 'all' | 'crop' | 'livestock' | 'tree' = 'all'
 ): Promise<{ report: OutbreakReport | null; fromCache: boolean }> {
   const q = new URLSearchParams({
     district: profile.district,
     sector: profile.sector,
     farmer: farmerIdOf(profile),
+    domain,
   }).toString();
   const report = await backendJson<OutbreakReport>(`/outbreaks?${q}`, undefined, 12000);
   if (report && Array.isArray(report.items)) {

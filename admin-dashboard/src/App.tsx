@@ -5,25 +5,34 @@
 import { useEffect, useState } from 'react'
 
 import AdminApp from './AdminApp'
+import FarmerApp from './farmer/FarmerApp'
 import { SiteApp } from './site/SiteApp'
 
 const ADMIN_PAGES = ['overview', 'announcements', 'feedback', 'ideas']
 
-const isAdminHash = () => window.location.hash.startsWith('#/admin')
+type Mode = 'site' | 'admin' | 'farmer'
+
+const modeFromHash = (): Mode => {
+  const hash = window.location.hash
+  if (hash.startsWith('#/admin')) return 'admin'
+  if (hash.startsWith('#/app')) return 'farmer'
+  return 'site'
+}
 
 export default function App() {
-  const [admin, setAdmin] = useState(() => {
-    // Old admin links (#/overview, #/feedback, ...) still open the right admin page
+  const [mode, setMode] = useState<Mode>(() => {
     const old = window.location.hash.replace('#/', '')
     if (ADMIN_PAGES.includes(old)) window.history.replaceState(null, '', `#/admin/${old}`)
-    return isAdminHash()
+    return modeFromHash()
   })
 
   useEffect(() => {
-    const onHash = () => setAdmin(isAdminHash())
+    const onHash = () => setMode(modeFromHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  return admin ? <AdminApp /> : <SiteApp />
+  if (mode === 'admin') return <AdminApp />
+  if (mode === 'farmer') return <FarmerApp />
+  return <SiteApp />
 }

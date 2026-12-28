@@ -63,8 +63,15 @@ export function SiteLayout({ page, children }: { page: SitePage; children: React
             })}
           </nav>
 
-          {/* Right CTAs: Download APK + Admin button on top */}
+          {/* Right CTAs: Open Web App + Admin + Download APK */}
           <div className="hidden items-center gap-2.5 md:flex">
+            <a
+              href="#/app"
+              className="inline-flex items-center gap-1.5 rounded-full border border-lime-300/35 bg-lime-400/12 px-3.5 py-2 text-xs font-bold text-lime-200 transition hover:bg-lime-400/20 hover:text-white"
+              title="Open MuhinziAlert Interactive Farmer Web App">
+              <Sprout size={14} className="text-lime-300" />
+              Web App
+            </a>
             <a
               href="#/admin"
               className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-bold text-emerald-100 transition hover:border-lime-300/40 hover:bg-white/12 hover:text-white"
@@ -121,10 +128,17 @@ export function SiteLayout({ page, children }: { page: SitePage; children: React
             </nav>
             <div className="mt-4 flex flex-col gap-2">
               <a
+                href="#/app"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lime-400 to-emerald-400 px-4 py-3 text-sm font-extrabold text-forest-950">
+                <Sprout size={16} />
+                Open Farmer Web App
+              </a>
+              <a
                 href={APK_DOWNLOAD_URL}
                 download={APK_FILENAME}
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lime-400 to-emerald-400 px-4 py-3 text-sm font-extrabold text-forest-950">
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-bold text-white">
                 <Download size={16} />
                 Download Android APK (v{APK_VERSION})
               </a>

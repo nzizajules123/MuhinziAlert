@@ -2,7 +2,7 @@
   "expo": {
     "name": "MuhinziAlert",
     "slug": "muhinzialert",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "muhinzialert",
@@ -28,7 +28,7 @@
         "android.permission.FOREGROUND_SERVICE_MICROPHONE"
       ],
       "package": "com.muhinzialert",
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "output": "single",

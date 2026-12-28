@@ -4,6 +4,49 @@ export type PresetCropId = 'maize' | 'beans' | 'irish_potatoes' | 'cassava';
 
 export type CropId = PresetCropId | (string & {});
 
+export type FarmMode = 'crops' | 'livestock' | 'trees';
+
+export type ScannerDomain = 'crop' | 'livestock' | 'tree';
+
+export type LivestockSpecies = 'cattle' | 'goats' | 'sheep' | 'pigs' | 'poultry' | 'rabbits';
+export type LivestockPurpose = 'dairy' | 'meat' | 'eggs' | 'breeding' | 'dual';
+export type LivestockHousing = 'zero-grazing' | 'free-range' | 'mixed' | 'coop' | 'hutch';
+
+export interface LivestockProfile {
+  id: string;
+  species: LivestockSpecies;
+  purpose: LivestockPurpose;
+  headcount: number;
+  youngCount?: number;
+  adultCount?: number;
+  pregnantOrLactating?: number;
+  housing: LivestockHousing;
+  notes?: string;
+}
+
+export type TreeSpecies =
+  | 'avocado'
+  | 'mango'
+  | 'citrus'
+  | 'macadamia'
+  | 'tree_tomato'
+  | 'grevillea'
+  | 'eucalyptus'
+  | 'coffee'
+  | 'banana';
+export type TreePlotType = 'backyard' | 'orchard' | 'agroforestry';
+
+export interface TreePlot {
+  id: string;
+  species: TreeSpecies;
+  count: number;
+  plantedDate: string;
+  plotType: TreePlotType;
+  spacing?: string;
+  intercrop?: string;
+  slopeRisk?: 'low' | 'medium' | 'high';
+}
+
 export interface FarmProfile {
   id: string;
   language: LanguageCode;
@@ -13,6 +56,10 @@ export interface FarmProfile {
   cell: string;
   village: string;
   crops: CropId[];
+  /** Enabled farm modes; omitted profiles automatically default to ['crops'] */
+  modes?: FarmMode[];
+  livestockProfiles?: LivestockProfile[];
+  treePlots?: TreePlot[];
   /** Total farm / plot size used for input, budget & AI calculations */
   farmSize?: number;
   farmSizeUnit?: 'm2' | 'are' | 'ha';

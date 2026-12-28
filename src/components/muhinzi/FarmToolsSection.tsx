@@ -6,10 +6,12 @@ import {
   Calculator,
   Camera,
   ChevronRight,
+  HeartPulse,
   MessageSquareHeart,
   NotebookPen,
   Stethoscope,
   Store,
+  Trees,
   TriangleAlert,
   UserRound,
 } from 'lucide-react-native';
@@ -33,8 +35,16 @@ export function FarmToolsSection() {
   const due = dueFollowUps(followUps);
   const nearby = (outbreaks?.items ?? []).filter((o) => o.alert);
 
+  const lang = profile.language;
+  const livestockLabel = lang === 'rw' ? 'Ubworozi' : lang === 'fr' ? 'Élevage' : 'Livestock';
+  const livestockDesc = lang === 'rw' ? 'Amatungo & AI Vet' : lang === 'fr' ? 'Troupeaux & rations' : 'Herds & AI Vet';
+  const treesLabel = lang === 'rw' ? 'Ibiti' : lang === 'fr' ? 'Arbres' : 'Trees';
+  const treesDesc = lang === 'rw' ? 'Amashyamba & isuri' : lang === 'fr' ? 'Vergers & sols' : 'Orchards & growth';
+
   const tools = [
     { key: 'doctor', label: text.toolDoctor, desc: text.toolDoctorDesc, icon: Stethoscope, color: Colors.success, bg: Colors.successSoft, go: () => router.push({ pathname: '/advisor', params: { photo: '1' } }) },
+    { key: 'livestock', label: livestockLabel, desc: livestockDesc, icon: HeartPulse, color: Colors.primary, bg: Colors.mintSoft, badge: profile.livestockProfiles?.length || 0, go: () => router.push('/livestock') },
+    { key: 'trees', label: treesLabel, desc: treesDesc, icon: Trees, color: Colors.success, bg: Colors.successSoft, badge: profile.treePlots?.length || 0, go: () => router.push('/trees') },
     { key: 'diary', label: text.toolDiary, desc: text.toolDiaryDesc, icon: NotebookPen, color: Colors.primary, bg: Colors.mintSoft, go: () => router.push('/diary') },
     { key: 'market', label: text.toolMarket, desc: text.toolMarketDesc, icon: Store, color: Colors.info, bg: Colors.infoSoft, go: () => router.push('/market') },
     { key: 'calc', label: text.toolCalc, desc: text.toolCalcDesc, icon: Calculator, color: Colors.warning, bg: Colors.warningSoft, go: () => router.push('/calculator') },

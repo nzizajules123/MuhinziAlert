@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, OfflineBanner, ScreenHeader, useToolStyles } from '@/components/muhinzi/ToolKit';
+import { Button, Chip, ChipRow, EmptyState, OfflineBanner, ScreenHeader, useToolStyles } from '@/components/muhinzi/ToolKit';
 import { Card, IconBadge, Pill } from '@/components/ui/primitives';
 import { Radius, Spacing } from '@/constants/colors';
 import { t } from '@/constants/i18n';
@@ -20,12 +20,14 @@ export default function OutbreaksScreen() {
   const { profile, outbreaks, isLoadingWeather, refreshWeatherAndAlerts, markAlertsSeen } = useApp();
   const lang = profile.language;
   const text = tt(lang);
+  const [domainFilter, setDomainFilter] = useState<'all' | 'crop' | 'livestock' | 'tree'>('all');
 
   useEffect(() => {
     markAlertsSeen();
   }, [markAlertsSeen]);
 
-  const items = outbreaks?.items ?? [];
+  const allItems = outbreaks?.items ?? [];
+  const items = domainFilter === 'all' ? allItems : allItems.filter((item) => (item.domain || 'crop') === domainFilter);
 
   return (
     <SafeAreaView style={ts.safeArea} edges={['top']}>
@@ -35,12 +37,18 @@ export default function OutbreaksScreen() {
         contentContainerStyle={ts.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isLoadingWeather} onRefresh={refreshWeatherAndAlerts} tintColor={Colors.primary} />}>
+        <ChipRow>
+          <Chip label="All" selected={domainFilter === 'all'} onPress={() => setDomainFilter('all')} />
+          <Chip label="Crops" selected={domainFilter === 'crop'} onPress={() => setDomainFilter('crop')} />
+          <Chip label="Livestock" selected={domainFilter === 'livestock'} onPress={() => setDomainFilter('livestock')} />
+          <Chip label="Trees" selected={domainFilter === 'tree'} onPress={() => setDomainFilter('tree')} />
+        </ChipRow>
         {items.length === 0 ? (
           <Card>
             <EmptyState icon={<ShieldCheck size={34} color={Colors.success} />} text={text.outbreaksEmpty} />
           </Card>
         ) : (
-          items.map((item) => <OutbreakCard key={item.key} item={item} />)
+          items.map((item) => <OutbreakCard key={`${item.domain || 'crop'}-${item.key}`} item={item} />)
         )}
 
         <Button

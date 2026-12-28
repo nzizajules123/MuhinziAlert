@@ -44,13 +44,22 @@ function localized(input, max) {
 
 function cleanTarget(target) {
   const list = (v) => (Array.isArray(v) ? v.map((x) => clean(x, 40)).filter(Boolean).slice(0, 40) : []);
-  return { districts: list(target && target.districts), crops: list(target && target.crops) };
+  const modes = list(target && target.modes).filter((m) => ['crops', 'livestock', 'trees'].includes(m));
+  return { districts: list(target && target.districts), crops: list(target && target.crops), modes };
 }
 
-function matchesTarget(target, { district, crops }) {
+function farmerModesOf(farmer) {
+  return Array.isArray(farmer && farmer.modes) && farmer.modes.length ? farmer.modes : ['crops'];
+}
+
+function matchesTarget(target, { district, crops, modes }) {
   const t = target || {};
   if (t.districts && t.districts.length && !t.districts.includes(district)) return false;
   if (t.crops && t.crops.length && !(crops || []).some((c) => t.crops.includes(c))) return false;
+  if (t.modes && t.modes.length) {
+    const fm = Array.isArray(modes) && modes.length ? modes : ['crops'];
+    if (!fm.some((m) => t.modes.includes(m))) return false;
+  }
   return true;
 }
 
@@ -61,9 +70,10 @@ const isLive = (a, now = Date.now()) => a.active !== false && (!a.expiresAt || D
 async function appAnnouncements(db, params) {
   const district = clean(params.get('district'), 40);
   const crops = clean(params.get('crops'), 300).split(',').filter(Boolean);
+  const modes = clean(params.get('modes'), 60).split(',').filter(Boolean);
   const all = await db.listDocs('announcements', { where: [['active', '==', true]] });
   const items = all
-    .filter((a) => isLive(a) && matchesTarget(a.target, { district, crops }))
+    .filter((a) => isLive(a) && matchesTarget(a.target, { district, crops, modes }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .slice(0, 10)
     .map((a) => ({ id: a.id, title: a.title, body: a.body, link: a.link || null, priority: a.priority, createdAt: a.createdAt }));
@@ -166,6 +176,10 @@ async function overview(db) {
         byDistrict: countBy(farmers, (f) => f.district),
         byCrop: countBy(farmers, (f) => f.crops || []),
         byLanguage: countBy(farmers, (f) => f.language),
+        byMode: countBy(farmers, (f) => {
+          const ms = farmerModesOf(f);
+          return ms.length > 1 ? [...ms, 'mixed'] : ms;
+        }),
       },
       scans: {
         last30Days: scans.length,
@@ -191,7 +205,9 @@ async function overview(db) {
 
 async function audience(db, target) {
   const t = cleanTarget(target);
-  const farmers = (await db.listDocs('farmers')).filter((f) => matchesTarget(t, { district: f.district, crops: f.crops }));
+  const farmers = (await db.listDocs('farmers')).filter((f) =>
+    matchesTarget(t, { district: f.district, crops: f.crops, modes: farmerModesOf(f) })
+  );
   return {
     farmers: farmers.length,
     smsFarmers: farmers.filter((f) => f.smsEnabled && normalizeRwandaPhone(f.phoneNumber || f.id)).length,

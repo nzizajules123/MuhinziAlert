@@ -142,6 +142,23 @@ async function handleUssdRequest(db, body, options = {}) {
     }
 
     if (parts[0] === '2') {
+      const modes = Array.isArray(farmer.modes) && farmer.modes.length ? farmer.modes : ['crops'];
+      if (modes.includes('livestock') && !modes.includes('crops')) {
+        return (
+          `END Livestock Tips (${farmer.mainLivestock || 'herd'}):\n` +
+          `- Keep shelter dry & clean water daily\n` +
+          `- Protect young from cold/rain\n` +
+          `- Follow vet vaccine schedule`
+        );
+      }
+      if (modes.includes('trees') && !modes.includes('crops')) {
+        return (
+          `END Tree Tips (${farmer.mainTree || 'orchard'}):\n` +
+          `- Mulch 10cm away from trunk\n` +
+          `- Stake young trees before wind\n` +
+          `- Clear slope erosion trenches`
+        );
+      }
       return (
         `END Planting Tips (${(farmer.crops || ['beans']).join(', ')}):\n` +
         `- Plant in moist soil (3-5cm deep)\n` +
@@ -164,11 +181,12 @@ async function handleUssdRequest(db, body, options = {}) {
     }
 
     if (parts[0] === '4') {
+      const modes = Array.isArray(farmer.modes) && farmer.modes.length ? farmer.modes : ['crops'];
       return (
         `END My Farm Profile:\n` +
-        `${farmer.province} > ${farmer.district} > ${farmer.sector}\n` +
-        `Cell: ${farmer.cell || '-'} | Village: ${farmer.village || '-'}\n` +
-        `Crops: ${(farmer.crops || []).join(', ')}`
+        `${farmer.district} > ${farmer.sector}\n` +
+        `Modes: ${modes.join(', ')}\n` +
+        `Main: ${(farmer.crops || []).join(', ') || farmer.mainLivestock || farmer.mainTree || '-'}`
       );
     }
 
@@ -267,17 +285,105 @@ async function handleUssdRequest(db, body, options = {}) {
   }
   const village = villages[vilStep.selectedIndex];
 
-  // Step 7: Crop (Preset 1-4 OR 5. Custom typed crop)
+  // Step 7: Crop / Livestock / Trees selection (backward-compatible 1-4 crops + 5 other + 6 livestock + 7 trees)
   const cropToken = tokens[vilStep.nextIdx];
   if (!cropToken) {
     return (
-      `CON Uhinga iki? / Primary crop:\n` +
-      `1. Beans (Ibishyimbo)\n` +
-      `2. Maize (Ibigori)\n` +
-      `3. Irish Potatoes (Ibirayi)\n` +
-      `4. Cassava (Imyumbati)\n` +
-      `5. Ikindi / Other crop`
+      `CON Ubuhinzi / Farm type:\n` +
+      `1. Beans 2. Maize\n` +
+      `3. Potatoes 4. Cassava\n` +
+      `5. Other crop\n` +
+      `6. Livestock/Aborozi\n` +
+      `7. Trees/Ibiti`
     );
+  }
+
+  let modes = ['crops'];
+  let mainLivestock = null;
+  let mainTree = null;
+  if (cropToken === '6') {
+    const animalToken = tokens[vilStep.nextIdx + 1];
+    if (!animalToken) {
+      return (
+        `CON Hitamo itungo / Animal:\n` +
+        `1. Cattle/Inka\n` +
+        `2. Goats/Ihene\n` +
+        `3. Poultry/Inkoko\n` +
+        `4. Pigs/Ingurube\n` +
+        `5. Sheep 6. Rabbits`
+      );
+    }
+    const animals = ['cattle', 'goats', 'poultry', 'pigs', 'sheep', 'rabbits'];
+    mainLivestock = animals[Number(animalToken) - 1] || 'cattle';
+    modes = ['livestock'];
+    const farmerDoc = {
+      id: phoneNumber,
+      phoneNumber,
+      language,
+      province,
+      district,
+      sector,
+      cell,
+      village,
+      crops: [],
+      modes,
+      mainLivestock,
+      livestockProfiles: [{ species: mainLivestock }],
+      smsEnabled: true,
+      source: 'ussd',
+      onboardingCompleted: true,
+      updatedAt: new Date().toISOString(),
+    };
+    await farmerRef.set(farmerDoc, { merge: true });
+    if (typeof options.onRegistered === 'function') {
+      try {
+        await options.onRegistered(farmerDoc);
+      } catch {
+        // ignore SMS failure during USSD END
+      }
+    }
+    return `END Murakoze! Registered ${district} > ${sector}\nMode: Livestock (${mainLivestock})\nSMS alerts & care tips: ON.`;
+  }
+  if (cropToken === '7') {
+    const treeToken = tokens[vilStep.nextIdx + 1];
+    if (!treeToken) {
+      return (
+        `CON Hitamo ibiti / Trees:\n` +
+        `1. Avocado 2. Mango\n` +
+        `3. Citrus 4. Coffee\n` +
+        `5. Banana 6. Timber`
+      );
+    }
+    const trees = ['avocado', 'mango', 'citrus', 'coffee', 'banana', 'grevillea'];
+    mainTree = trees[Number(treeToken) - 1] || 'avocado';
+    modes = ['trees'];
+    const farmerDoc = {
+      id: phoneNumber,
+      phoneNumber,
+      language,
+      province,
+      district,
+      sector,
+      cell,
+      village,
+      crops: [],
+      modes,
+      mainTree,
+      treePlots: [{ species: mainTree }],
+      smsEnabled: true,
+      source: 'ussd',
+      onboardingCompleted: true,
+      updatedAt: new Date().toISOString(),
+    };
+    await farmerRef.set(farmerDoc, { merge: true });
+    if (typeof options.onRegistered === 'function') {
+      try {
+        await options.onRegistered(farmerDoc);
+      } catch {
+        // ignore SMS failure during USSD END
+      }
+    }
+    return `END Murakoze! Registered ${district} > ${sector}\nMode: Trees (${mainTree})\nMulching & rain alerts: ON.`;
   }
 
   let crop = PRESET_CROPS[Number(cropToken) - 1];

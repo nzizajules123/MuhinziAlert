@@ -136,12 +136,74 @@ const TIPS = {
   },
 };
 
+const LIVESTOCK_TIPS = {
+  cattle: [
+    'Keep cattle shed dry, clean drinking troughs daily, and check for ticks after heavy rain.',
+    'Rinda ikiraro cy’inka cyumye, sukura amazi yo kunywa buri munsi, ugenzure ibirozi nyuma y’imvura.',
+    'Gardez l’étable sèche, nettoyez les abreuvoirs chaque jour et vérifiez les tiques après la pluie.',
+  ],
+  goats: [
+    'Keep goats dry off wet ground, trim hooves, and watch for coughing during cold rains.',
+    'Rinda ihene ubutaka butose, sukura ikiraro kandi ugenzure inkorora mu gihe cy’imvura.',
+    'Gardez les chèvres au sec et surveillez la toux pendant les pluies fraîches.',
+  ],
+  poultry: [
+    'Keep poultry litter dry, protect chicks from cold drafts, and disinfect feeders weekly.',
+    'Rinda inyoni n’imishwi ubukonje n’ubushuhe mu kiraro, sukura ibikoresho buri cyumweru.',
+    'Gardez la litière sèche, protégez les poussins du froid et désinfectez les mangeoires.',
+  ],
+  pigs: [
+    'Separate sick pigs early, wash pens daily, and provide clean cool water during warm spells.',
+    'Tanya ingurube irwaye hakiri kare, sukura ikiraro buri munsi, uhe amazi meza yo kunywa.',
+    'Isolez vite les porcs malades, lavez l’enclos et donnez de l’eau propre et fraîche.',
+  ],
+  sheep: [
+    'Rotate grazing or keep bedding dry to prevent foot rot and internal worms in sheep.',
+    'Simburanya urwuri cyangwa urinde intama ubushuhe wirinde indwara z’amajanja n’inzoka.',
+    'Faites tourner les pâturages et gardez la litière sèche contre les vers et le piétin.',
+  ],
+  rabbits: [
+    'Feed wilted clean fodder (never wet grass), keep hutches shaded, and give fresh water daily.',
+    'Gaburira inkwavu ibyatsi byumye neza (ntibibe bitose), zirinde izuba kandi uzihe amazi meza.',
+    'Donnez du fourrage fané et sec, gardez les clapiers ombragés avec eau propre chaque jour.',
+  ],
+  _general: [
+    'Provide clean water, dry shelter and follow your sector vet schedule for vaccines and deworming.',
+    'Tanga amazi meza, ikiraro cyumye kandi ukurikize gahunda y’inkingo na veterineri w’umurenge.',
+    'Assurez eau propre, abri sec et suivez le calendrier de vaccination du vétérinaire de secteur.',
+  ],
+};
+
+const TREE_TIPS = [
+  'Mulch around young fruit trees to hold soil moisture, keeping mulch 10cm away from the trunk.',
+  'Shyira isaso irinda ubuhehere ku biti bito by’imbuto, uyishyire kuri cm 10 uvuye ku giti.',
+  'Paillez autour des jeunes arbres fruitiers à 10 cm du tronc pour garder l’humidité du sol.',
+  'Stake young trees before storms and clear slope drainage trenches to stop soil erosion.',
+  'Fata ibiti bito n’ibiti byo kubishyigikira mbere y’imiyaga, usibe imiringoti irwanya isuri.',
+  'Tuteurez les jeunes arbres avant les orages et dégagez les rigoles contre l’érosion.',
+  'Prune dead or crossing branches after harvest to let sunlight reach developing fruit.',
+  'Kata amashami yumye cyangwa abangamiranaga nyuma yo gusarura kugira ngo urumuri rwinjire.',
+  'Taillez les branches mortes ou croisées après la récolte pour laisser passer la lumière.',
+];
+
 const LANG_INDEX = { en: 0, rw: 1, fr: 2 };
 
 function tipFor(farmer, week, month) {
+  const langIdx = LANG_INDEX[farmer.language] ?? 0;
+  const modes = Array.isArray(farmer.modes) && farmer.modes.length ? farmer.modes : ['crops'];
+  const activeMode = modes[week % modes.length];
+
+  if (activeMode === 'livestock') {
+    const speciesList = (farmer.livestockProfiles || []).map((p) => p.species).filter((s) => LIVESTOCK_TIPS[s]);
+    const main = speciesList.length ? speciesList[week % speciesList.length] : farmer.mainLivestock || '_general';
+    return (LIVESTOCK_TIPS[main] || LIVESTOCK_TIPS._general)[langIdx];
+  }
+  if (activeMode === 'trees') {
+    return TREE_TIPS[week % TREE_TIPS.length][langIdx];
+  }
   const crops = (farmer.crops || []).filter((c) => TIPS[c]);
   const crop = crops.length ? crops[week % crops.length] : '_general';
-  return TIPS[crop][phaseOf(month)][LANG_INDEX[farmer.language] ?? 0];
+  return TIPS[crop][phaseOf(month)][langIdx];
 }
 
 async function weekForecast(district) {

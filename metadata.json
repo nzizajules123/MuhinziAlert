@@ -1,0 +1,8 @@
+{
+  "name": "MuhinziAlert",
+  "description": "Smart farming weather alerts, planting scores, crop guides, farm calendar, input calculator, USSD simulator, and admin console for Rwandan farmers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

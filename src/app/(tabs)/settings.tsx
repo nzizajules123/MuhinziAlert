@@ -225,6 +225,13 @@ export default function SettingsScreen() {
             </View>
           </View>
           <View style={styles.cropRow}>
+            {(profile.modes && profile.modes.length > 0 ? profile.modes : ['crops']).map((mode) => (
+              <View key={`mode-${mode}`} style={[styles.cropChip, { borderWidth: 1, borderColor: Colors.primary }]}>
+                <Text style={styles.cropChipText}>
+                  {mode === 'livestock' ? 'Livestock' : mode === 'trees' ? 'Trees' : 'Crops'}
+                </Text>
+              </View>
+            ))}
             {cropNames.map((name) => (
               <View key={name} style={styles.cropChip}>
                 <Text style={styles.cropChipText}>{name}</Text>

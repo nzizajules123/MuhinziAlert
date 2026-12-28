@@ -77,6 +77,8 @@ function ThemedStack() {
         <Stack.Screen name="market" />
         <Stack.Screen name="calculator" />
         <Stack.Screen name="outbreaks" />
+        <Stack.Screen name="livestock" />
+        <Stack.Screen name="trees" />
         <Stack.Screen name="expert" />
         <Stack.Screen name="feedback" />
       </Stack>
