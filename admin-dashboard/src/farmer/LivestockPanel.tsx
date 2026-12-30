@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
+import { LivestockPrices } from './LivestockPrices'
 
 import { todayISO } from './agriEngine'
 import {
@@ -39,6 +40,7 @@ import type {
 } from './types'
 
 interface Props {
+  district: string
   language: LanguageCode
   weather: WeatherData
   profiles: LivestockProfile[]
@@ -51,6 +53,7 @@ interface Props {
 }
 
 export function LivestockPanel({
+  district,
   language,
   weather,
   profiles,
@@ -165,6 +168,7 @@ export function LivestockPanel({
 
   return (
     <div className="space-y-6">
+      <LivestockPrices district={district} language={language} />
       <section aria-label={label('Livestock overview', 'Incamake y’ubworozi', 'Vue générale du bétail')}
         className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-[var(--shadow-card)] dark:border-emerald-900 dark:bg-stone-900">
         <div className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-800 to-emerald-600 px-5 py-6 text-white sm:px-7">

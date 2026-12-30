@@ -42,11 +42,16 @@ const commodityToCrop = new Map();
 for (const [crop, names] of Object.entries(CROPS)) for (const n of names) commodityToCrop.set(n, crop);
 const ANIMAL_PRODUCTS = {
   milk: { names: ['Milk'], unit: 'L', label: { en: 'Milk', rw: 'Amata', fr: 'Lait' } },
-  eggs: { names: ['Eggs', 'Eggs (local)'], unit: 'KG', label: { en: 'Eggs', rw: 'Amagi', fr: 'Œufs' } },
+  eggs: { names: ['Eggs'], unit: 'Unit', label: { en: 'Eggs', rw: 'Amagi', fr: 'Œufs' } },
   beef_meat: { names: ['Meat (beef)'], unit: 'KG', label: { en: 'Beef', rw: 'Inyama z’inka', fr: 'Bœuf' } },
   goat_meat: { names: ['Meat (goat)'], unit: 'KG', label: { en: 'Goat meat', rw: 'Inyama z’ihene', fr: 'Viande de chèvre' } },
   pork: { names: ['Meat (pork)'], unit: 'KG', label: { en: 'Pork', rw: 'Inyama z’ingurube', fr: 'Porc' } },
-  chicken_meat: { names: ['Meat (chicken)'], unit: 'KG', label: { en: 'Chicken meat', rw: 'Inyama z’inkoko', fr: 'Viande de poulet' } },
+  mutton: { names: ['Meat (mutton)'], unit: 'KG', label: { en: 'Mutton', rw: 'Inyama z’intama', fr: 'Mouton' } },
+  beef_live: { names: ['Livestock (cattle)'], unit: 'Unit', label: { en: 'Cattle', rw: 'Inka', fr: 'Bovins' } },
+  goat_live: { names: ['Livestock (Goat)'], unit: 'Unit', label: { en: 'Goats', rw: 'Ihene', fr: 'Chèvres' } },
+  pork_live: { names: ['Livestock (pig)'], unit: 'Unit', label: { en: 'Pigs', rw: 'Ingurube', fr: 'Porcs' } },
+  chicken_live: { names: ['Livestock (hen)'], unit: 'Unit', label: { en: 'Hens', rw: 'Inkoko', fr: 'Poules' } },
+  sheep: { names: ['Livestock (Sheep)'], unit: 'Unit', label: { en: 'Sheep', rw: 'Intama', fr: 'Moutons' } },
 };
 for (const [id, product] of Object.entries(ANIMAL_PRODUCTS)) {
   for (const name of product.names) commodityToCrop.set(name, 'lv_' + id);
@@ -83,7 +88,7 @@ function parse(text) {
   const c = {
     date: col('date'), admin1: col('admin1'), admin2: col('admin2'), market: col('market'),
     lat: col('latitude'), lon: col('longitude'), commodity: col('commodity'), unit: col('unit'),
-    pricetype: col('pricetype'), currency: col('currency'), price: col('price'),
+    pricetype: col('pricetype'), currency: col('currency'), price: col('price'), flag: col('priceflag'),
   };
   if (Object.values(c).some((i) => i < 0)) throw new Error('unexpected CSV columns');
 
@@ -97,12 +102,13 @@ function parse(text) {
     if (!line || line.startsWith('#')) continue;
     const f = splitCsv(line);
     if (f[c.pricetype] !== 'Retail' || f[c.currency] !== 'RWF') continue;
+    if (!['actual', 'aggregate'].includes(f[c.flag])) continue;
     const crop = commodityToCrop.get(f[c.commodity]);
     if (!crop) continue;
     const unit = crop.startsWith('lv_') ? ANIMAL_PRODUCTS[crop.slice(3)]?.unit : 'KG';
     if (f[c.unit] !== unit) continue;
     const month = String(f[c.date]).slice(0, 7);
-    if (month < minMonth) continue;
+    if (month < minMonth && !crop.startsWith('lv_')) continue;
     const price = Number(f[c.price]);
     if (!Number.isFinite(price) || price <= 0) continue;
     const market = f[c.market];
@@ -175,7 +181,7 @@ function marketSummary(t, market, crop, origin) {
   const months = [...s.keys()].sort();
   const latestMonth = months[months.length - 1];
   // Skip markets that stopped reporting more than 6 months before the newest data
-  if (latestMonth < monthsBack(t.latestMonth, 6)) return null;
+  if (!crop.startsWith('lv_') && latestMonth < monthsBack(t.latestMonth, 6)) return null;
   const latest = s.get(latestMonth);
   const yearStart = monthsBack(latestMonth, 11);
   const year = months.filter((m) => m >= yearStart).map((m) => ({ month: m, price: round(s.get(m)) }));
@@ -293,7 +299,7 @@ async function getLivestockPrices(district) {
     const local = rows.filter(m => m.district.toLowerCase() === String(district || '').toLowerCase());
     const best = [...(local.length ? local : rows)].sort((a, b) =>
       b.latest.month.localeCompare(a.latest.month) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))[0];
-    return best ? { id, label: product.label, unit: product.unit === 'L' ? 'L' : 'kg',
+    return best ? { id, label: product.label, unit: product.unit === 'Unit' ? (id === 'eggs' ? 'egg' : 'animal') : product.unit === 'L' ? 'L' : 'kg',
       currency: 'RWF', refPrice: best.latest.price, month: best.latest.month, market: best.market } : null;
   }).filter(Boolean);
   return { source: SOURCE, products };

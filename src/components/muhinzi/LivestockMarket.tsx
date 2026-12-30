@@ -23,6 +23,7 @@ export function LivestockMarket({ lang, district }: { lang: LanguageCode; distri
     <Text style={ts.h3}>{label('Livestock and products', 'Amatungo n’ibiyakomokaho', 'Bétail et produits')}</Text>
     <Text style={ts.muted}>{label('WFP retail prices where available. Reference estimates are labelled.', 'Ibiciro bya WFP aho biboneka. Iby’igereranyo biragaragazwa.', 'Prix de détail WFP si disponibles. Les estimations sont indiquées.')}</Text>
     {loading && <ActivityIndicator />}
+    {!loading && !cached && products.length === 0 && <Text style={ts.muted}>{label('No reported WFP prices available.', 'Nta biciro bya WFP biboneka.', 'Aucun prix PAM disponible.')}</Text>}
     {cached && <Text style={ts.muted}>{label('Offline or unavailable. Showing saved prices when available.', 'Nta murongo. Herekanwa ibiciro byabitswe.', 'Connexion indisponible. Prix enregistrés si disponibles.')}</Text>}
     {products.map(p => <Card key={p.id}>
       <Text style={ts.h3}>{p.label[lang]}</Text>

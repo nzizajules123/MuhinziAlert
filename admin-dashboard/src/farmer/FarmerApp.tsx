@@ -830,6 +830,7 @@ export default function FarmerApp() {
         {/* ---------------- LIVESTOCK TAB ---------------- */}
         {tab === 'livestock' && (
           <LivestockPanel
+            district={profile.district}
             language={profile.language}
             weather={weather}
             profiles={livestockProfiles}

@@ -401,18 +401,13 @@ const server = http.createServer(async (req, res) => {
 
   // ---------- Crop market prices ----------
   if (req.method === 'GET' && url === '/market/livestock') {
-    if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
-    let products = [];
+    if (!rateLimit(req, 'livestock-market', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
     try {
       const data = await marketPrices.getLivestockPrices(String(params.get('district') || '').slice(0, 40));
-      products = data.products;
+      return sendJson(res, 200, data);
     } catch {
-      // Reference estimates remain available when the WFP feed is offline.
+      return sendJson(res, 503, { error: 'WFP prices unavailable' });
     }
-    const reference = marketPrices.LIVESTOCK_AND_TREE_PRODUCTS
-      .filter(p => p.domain === 'livestock' && !products.some(x => x.id === p.id))
-      .map(p => ({ ...p, estimated: true }));
-    return sendJson(res, 200, { products: [...products, ...reference] });
   }
   if (req.method === 'GET' && url === '/market/prices') {
     if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
