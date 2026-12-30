@@ -1,0 +1,27 @@
+name: Store Android APK
+on:
+  push:
+    branches: [codex/livestock-module-upgrade]
+    paths: [.github/workflows/publish-apk.yml]
+permissions:
+  contents: write
+jobs:
+  store-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify EAS artifact
+        run: |
+          mkdir -p artifacts
+          curl --fail --location --retry 5 --output artifacts/MuhinziAlert.apk https://expo.dev/artifacts/eas/n1Wx7H-84qIhVxiv-K-ghasgA-tDE-cyl26n5cOolAU.apk
+          test "$(stat -c %s artifacts/MuhinziAlert.apk)" = 125413516
+          echo '49c987e28b1a6f02f1801a2b94dee166  artifacts/MuhinziAlert.apk' | md5sum --check
+          unzip -tq artifacts/MuhinziAlert.apk
+      - name: Commit APK through Git LFS
+        run: |
+          git lfs install
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add artifacts/MuhinziAlert.apk
+          git commit -m 'Add signed Android APK from EAS build'
+          git push origin HEAD:codex/livestock-module-upgrade
