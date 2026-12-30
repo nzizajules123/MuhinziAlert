@@ -1,11 +1,15 @@
 import {
   AlertTriangle,
+  Beef,
+  Bird,
   CalendarPlus,
   CheckCircle2,
   Droplets,
+  Egg,
   HeartPulse,
   NotebookPen,
   Plus,
+  PawPrint,
   ShieldAlert,
   Trash2,
   TrendingUp,
@@ -100,6 +104,19 @@ export function LivestockPanel({
     () => livestockDiary.filter((e) => e.activityType === 'treatment' && isWithdrawalActive(e.withdrawalUntil)),
     [livestockDiary],
   )
+  const label = (en: string, rw: string, fr: string) => language === 'rw' ? rw : language === 'fr' ? fr : en
+  const totalAnimals = profiles.reduce((sum, group) => sum + group.headcount, 0)
+  const distribution = LIVESTOCK_SPECIES_LIST.map(sp => ({
+    species: sp,
+    count: profiles.filter(p => p.species === sp).reduce((sum, p) => sum + p.headcount, 0),
+  })).filter(row => row.count > 0)
+  const milk = livestockDiary.filter(d => d.activityType === 'milk' && d.productionUnit === 'L')
+    .reduce((sum, d) => sum + (d.productionQty ?? 0), 0)
+  const eggs = livestockDiary.filter(d => d.activityType === 'eggs')
+    .reduce((sum, d) => sum + (d.productionQty ?? 0), 0)
+  const tones = [
+    'bg-emerald-500', 'bg-sky-500', 'bg-amber-500', 'bg-violet-500', 'bg-rose-500', 'bg-teal-500',
+  ]
 
   const handleAddProfile = (e: FormEvent) => {
     e.preventDefault()
@@ -148,6 +165,47 @@ export function LivestockPanel({
 
   return (
     <div className="space-y-6">
+      <section aria-label={label('Livestock overview', 'Incamake y’ubworozi', 'Vue générale du bétail')}
+        className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-[var(--shadow-card)] dark:border-emerald-900 dark:bg-stone-900">
+        <div className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-800 to-emerald-600 px-5 py-6 text-white sm:px-7">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-48 w-48 rounded-full border-[24px] border-white/5" />
+          <div className="relative flex items-center gap-3">
+            <span className="rounded-2xl bg-white/15 p-3"><HeartPulse size={24} /></span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-200">{label('Farm workspace', 'Ubworozi', 'Espace ferme')}</p>
+              <h2 className="text-2xl font-black tracking-tight">{label('Livestock overview', 'Incamake y’ubworozi', 'Vue générale du bétail')}</h2>
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 sm:p-6">
+          {[
+            { title: label('Total animals', 'Amatungo yose', 'Total des animaux'), value: totalAnimals, icon: Beef, color: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950 dark:text-emerald-300' },
+            { title: label('Herds & flocks', 'Amatsinda', 'Troupeaux'), value: profiles.length, icon: PawPrint, color: 'text-violet-700 bg-violet-50 dark:bg-violet-950 dark:text-violet-300' },
+            { title: label('Milk recorded', 'Amata yanditswe', 'Lait enregistré'), value: milk.toLocaleString() + ' L', icon: Droplets, color: 'text-sky-700 bg-sky-50 dark:bg-sky-950 dark:text-sky-300' },
+            { title: label('Eggs recorded', 'Amagi yanditswe', 'Œufs enregistrés'), value: eggs.toLocaleString(), icon: Egg, color: 'text-amber-700 bg-amber-50 dark:bg-amber-950 dark:text-amber-300' },
+          ].map(({ title, value, icon: Icon, color }) => (
+            <div key={title} className={'rounded-2xl p-4 ' + color}>
+              <Icon size={20} aria-hidden="true" />
+              <p className="mt-3 text-2xl font-black tabular-nums">{value}</p>
+              <p className="mt-1 text-xs font-semibold">{title}</p>
+            </div>
+          ))}
+        </div>
+        <div className="px-5 pb-6 sm:px-7">
+          <h3 className="text-sm font-extrabold">{label('Species distribution', 'Amatungo ukurikije ubwoko', 'Répartition par espèce')}</h3>
+          {totalAnimals > 0 ? <>
+            <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800" aria-label="Species distribution">
+              {distribution.map((row, i) => <div key={row.species} className={tones[i % tones.length]} style={{ width: (row.count / totalAnimals * 100) + '%' }} />)}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+              {distribution.map((row, i) => <span key={row.species} className="flex items-center gap-2 text-xs font-semibold">
+                <span className={'h-2.5 w-2.5 rounded-full ' + tones[i % tones.length]} />
+                {LIVESTOCK_SPECS[row.species].label[language]} <strong>{row.count}</strong>
+              </span>)}
+            </div>
+          </> : <p className="mt-2 text-sm text-stone-500">{label('Add a herd to see your distribution.', 'Ongeraho itsinda ry’amatungo.', 'Ajoutez un troupeau pour voir la répartition.')}</p>}
+        </div>
+      </section>
       {/* Active Withdrawal Safety Alerts */}
       {activeWithdrawals.length > 0 && (
         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-900 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
@@ -283,17 +341,22 @@ export function LivestockPanel({
                 const spec = LIVESTOCK_SPECS[p.species]
                 const ration = calculateDailyRation(p, weather)
                 return (
-                  <div key={p.id} className="rounded-xl border border-stone-200 p-4 dark:border-white/10">
+                  <div key={p.id} className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4 transition-shadow hover:shadow-md dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
+                      <div className="flex items-start gap-3">
+                        <span className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          {p.species === 'poultry' ? <Bird size={21} /> : p.species === 'cattle' ? <Beef size={21} /> : <PawPrint size={21} />}
+                        </span>
+                        <div>
                         <p className="text-sm font-extrabold">
-                          {spec.label[language]} · {p.headcount} head
+                          {spec.label[language]} <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{p.headcount}</span>
                         </p>
-                        <p className="text-xs text-stone-500 capitalize">
+                        <p className="mt-1 text-xs text-stone-500 capitalize dark:text-stone-400">
                           {p.purpose} · {p.housing}
                           {p.youngCount ? ` · ${p.youngCount} young` : ''}
                           {p.pregnantOrLactating ? ` · ${p.pregnantOrLactating} pregnant/lactating` : ''}
                         </p>
+                        </div>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -314,15 +377,15 @@ export function LivestockPanel({
                     </div>
 
                     <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-lg bg-stone-50 p-2.5 dark:bg-white/[0.04]">
+                      <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
                         <p className="text-[10px] font-semibold text-stone-500">Fodder / grass</p>
                         <p className="text-sm font-extrabold">{ration.fodderKg} kg/day</p>
                       </div>
-                      <div className="rounded-lg bg-stone-50 p-2.5 dark:bg-white/[0.04]">
+                      <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
                         <p className="text-[10px] font-semibold text-stone-500">Concentrate</p>
                         <p className="text-sm font-extrabold">{ration.concentrateKg} kg/day</p>
                       </div>
-                      <div className={`rounded-lg p-2.5 ${ration.waterBoosted ? 'bg-sky-50 dark:bg-sky-950/40' : 'bg-stone-50 dark:bg-white/[0.04]'}`}>
+                      <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/40">
                         <p className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
                           <Droplets size={11} />
                           Water {ration.waterBoosted ? '(+20% heat/dry)' : ''}
