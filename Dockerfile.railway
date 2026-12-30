@@ -3,5 +3,6 @@ WORKDIR /app/ussd-backend
 COPY ussd-backend/package.json ussd-backend/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY ussd-backend/ ./
+WORKDIR /app
 ENV NODE_ENV=production
-CMD ["node", "server.js"]
+CMD ["node", "ussd-backend/server.js"]
