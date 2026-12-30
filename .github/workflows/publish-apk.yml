@@ -13,9 +13,9 @@ jobs:
       - name: Download and verify EAS artifact
         run: |
           mkdir -p artifacts
-          curl --fail --location --retry 5 --output artifacts/MuhinziAlert.apk https://expo.dev/artifacts/eas/rJP9y_GSH9GaiBWrF9iIbU3oYpX6IyTfUBcMWg0luf8.apk
-          test "$(stat -c %s artifacts/MuhinziAlert.apk)" = 125413484
-          echo '76ab51c4eadbf7f9321f0a9d088f97b2  artifacts/MuhinziAlert.apk' | md5sum --check
+          curl --fail --location --retry 5 --output artifacts/MuhinziAlert.apk https://expo.dev/artifacts/eas/agRtcPfK6iPzwD6NrW4kDK5rkjbC0DAvJgyCG8TIWMY.apk
+          test "$(stat -c %s artifacts/MuhinziAlert.apk)" = 125941668
+          echo '1fcc35dc2e3454d500db971918bf33a0  artifacts/MuhinziAlert.apk' | md5sum --check
           unzip -tq artifacts/MuhinziAlert.apk
       - name: Commit APK through Git LFS
         run: |
