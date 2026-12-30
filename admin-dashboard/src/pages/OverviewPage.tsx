@@ -117,6 +117,18 @@ export function OverviewPage() {
         </div>
       </div>
       <ErrorNote error={error} />
+      {data.farming && <section className="space-y-4">
+        <h2 className="text-lg font-bold">Farm activity</h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat tone="green" icon={<Sprout size={19} />} label="Animals recorded" value={data.farming.animals} hint="Across synced farmer profiles" />
+          <Stat tone="blue" icon={<Users size={19} />} label="Livestock groups" value={data.farming.groups} />
+          <Stat tone="green" icon={<Sprout size={19} />} label="Trees recorded" value={data.farming.trees} />
+          <Stat tone="amber" icon={<Wheat size={19} />} label="Tree plots" value={data.farming.treePlots} />
+        </div>
+        <Card icon={<Sprout size={17} />} title="Livestock groups by species" subtitle="Synced groups across farmer profiles">
+          <BarList items={data.farming.bySpecies} empty="No livestock groups synced yet" />
+        </Card>
+      </section>}
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

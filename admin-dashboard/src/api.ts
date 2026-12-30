@@ -61,6 +61,7 @@ export interface Count {
 
 export interface Overview {
   generatedAt: string
+  farming?: { animals: number; groups: number; bySpecies: Count[]; treePlots: number; trees: number }
   farmers: {
     total: number
     app: number

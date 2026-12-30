@@ -163,10 +163,21 @@ async function overview(db) {
   ]);
   const ratings = feedback.map((f) => f.rating).filter((r) => typeof r === 'number');
   const sick = scans.filter((s) => !s.healthy && !s.unclear);
+  const groups = farmers.flatMap(f => Array.isArray(f.livestockProfiles) ? f.livestockProfiles : [])
+    .filter(g => g && !g.archivedAt);
+  const animalCount = groups.reduce((sum, g) => sum + (Number.isFinite(g.headcount) ? Math.max(0, g.headcount) : 0), 0);
+  const trees = farmers.flatMap(f => Array.isArray(f.treePlots) ? f.treePlots : []);
   return {
     status: 200,
     body: {
       generatedAt: nowIso(),
+      farming: {
+        animals: animalCount,
+        groups: groups.length,
+        bySpecies: countBy(groups, g => g.species),
+        treePlots: trees.length,
+        trees: trees.reduce((sum, t) => sum + (Number.isFinite(t.count) ? Math.max(0, t.count) : 0), 0),
+      },
       farmers: {
         total: farmers.length,
         app: farmers.filter((f) => f.source !== 'ussd').length,
