@@ -40,6 +40,17 @@ const ALIASES = {
 
 const commodityToCrop = new Map();
 for (const [crop, names] of Object.entries(CROPS)) for (const n of names) commodityToCrop.set(n, crop);
+const ANIMAL_PRODUCTS = {
+  milk: { names: ['Milk'], unit: 'L', label: { en: 'Milk', rw: 'Amata', fr: 'Lait' } },
+  eggs: { names: ['Eggs', 'Eggs (local)'], unit: 'KG', label: { en: 'Eggs', rw: 'Amagi', fr: 'Œufs' } },
+  beef_meat: { names: ['Meat (beef)'], unit: 'KG', label: { en: 'Beef', rw: 'Inyama z’inka', fr: 'Bœuf' } },
+  goat_meat: { names: ['Meat (goat)'], unit: 'KG', label: { en: 'Goat meat', rw: 'Inyama z’ihene', fr: 'Viande de chèvre' } },
+  pork: { names: ['Meat (pork)'], unit: 'KG', label: { en: 'Pork', rw: 'Inyama z’ingurube', fr: 'Porc' } },
+  chicken_meat: { names: ['Meat (chicken)'], unit: 'KG', label: { en: 'Chicken meat', rw: 'Inyama z’inkoko', fr: 'Viande de poulet' } },
+};
+for (const [id, product] of Object.entries(ANIMAL_PRODUCTS)) {
+  for (const name of product.names) commodityToCrop.set(name, 'lv_' + id);
+}
 
 let table = null; // { markets: Map, series: Map<"market|crop", Map<"YYYY-MM", price>>, latestMonth, loadedAt }
 let loading = null;
@@ -85,9 +96,11 @@ function parse(text) {
     const line = lines[i];
     if (!line || line.startsWith('#')) continue;
     const f = splitCsv(line);
-    if (f[c.pricetype] !== 'Retail' || f[c.currency] !== 'RWF' || f[c.unit] !== 'KG') continue;
+    if (f[c.pricetype] !== 'Retail' || f[c.currency] !== 'RWF') continue;
     const crop = commodityToCrop.get(f[c.commodity]);
     if (!crop) continue;
+    const unit = crop.startsWith('lv_') ? ANIMAL_PRODUCTS[crop.slice(3)]?.unit : 'KG';
+    if (f[c.unit] !== unit) continue;
     const month = String(f[c.date]).slice(0, 7);
     if (month < minMonth) continue;
     const price = Number(f[c.price]);
@@ -265,4 +278,25 @@ const LIVESTOCK_AND_TREE_PRODUCTS = [
   { id: 'grevillea_seedling', domain: 'tree', label: { en: 'Grevillea Agroforestry Seedling', rw: 'Ingemwe ya gereveriya', fr: 'Plant de grevillea' }, unit: 'seedling', currency: 'RWF', refPrice: 300 },
 ];
 
-module.exports = { getPrices, cropIdOf, CROPS, LIVESTOCK_AND_TREE_PRODUCTS };
+LIVESTOCK_AND_TREE_PRODUCTS.push(
+  { id: 'sheep', domain: 'livestock', label: { en: 'Sheep', rw: 'Intama', fr: 'Moutons' }, unit: 'kg', currency: 'RWF', refPrice: null },
+  { id: 'rabbits', domain: 'livestock', label: { en: 'Rabbits', rw: 'Inkwavu', fr: 'Lapins' }, unit: 'animal', currency: 'RWF', refPrice: null }
+);
+
+async function getLivestockPrices(district) {
+  const t = await ensureTable();
+  const origin = district ? getDistrictCoordinates(district) : null;
+  const products = Object.entries(ANIMAL_PRODUCTS).map(([id, product]) => {
+    const rows = [...t.markets.values()]
+      .map(m => marketSummary(t, m, 'lv_' + id, origin)).filter(Boolean)
+      .filter(m => !/\(camp\)/i.test(m.market));
+    const local = rows.filter(m => m.district.toLowerCase() === String(district || '').toLowerCase());
+    const best = [...(local.length ? local : rows)].sort((a, b) =>
+      b.latest.month.localeCompare(a.latest.month) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))[0];
+    return best ? { id, label: product.label, unit: product.unit === 'L' ? 'L' : 'kg',
+      currency: 'RWF', refPrice: best.latest.price, month: best.latest.month, market: best.market } : null;
+  }).filter(Boolean);
+  return { source: SOURCE, products };
+}
+
+module.exports = { getPrices, getLivestockPrices, cropIdOf, CROPS, LIVESTOCK_AND_TREE_PRODUCTS };

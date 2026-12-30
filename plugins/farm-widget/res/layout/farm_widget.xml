@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:padding="16dp" android:background="#164b32">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="MuhinziAlert · Farm tools" android:textColor="#ffffff"
+    android:textSize="18sp" android:textStyle="bold" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:paddingTop="12dp">
+    <TextView android:id="@+id/widget_crops" android:layout_width="0dp" android:layout_weight="1"
+      android:layout_height="48dp" android:gravity="center" android:text="Crops" android:textColor="#d9f4bc" />
+    <TextView android:id="@+id/widget_livestock" android:layout_width="0dp" android:layout_weight="1"
+      android:layout_height="48dp" android:gravity="center" android:text="Livestock" android:textColor="#d9f4bc" />
+    <TextView android:id="@+id/widget_alerts" android:layout_width="0dp" android:layout_weight="1"
+      android:layout_height="48dp" android:gravity="center" android:text="Alerts" android:textColor="#d9f4bc" />
+  </LinearLayout>
+</LinearLayout>

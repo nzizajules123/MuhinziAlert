@@ -42,14 +42,13 @@ export default function WelcomeScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { profile, isHydrated, updateProfile } = useApp();
-  const [selectedLang, setSelectedLang] = useState<LanguageCode>('rw');
+  const [chosenLang, setSelectedLang] = useState<LanguageCode | null>(null);
+  const selectedLang = chosenLang ?? profile.language ?? 'rw';
 
   useEffect(() => {
     if (isHydrated) {
       if (profile.onboardingCompleted) {
         router.replace('/(tabs)');
-      } else {
-        setSelectedLang(profile.language || 'rw');
       }
     }
   }, [isHydrated, profile.onboardingCompleted, profile.language, router]);

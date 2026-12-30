@@ -58,6 +58,9 @@ export function buildRichSystemContext(profile: FarmProfile, weather: WeatherDat
   const readableCrops = profile.crops
     .map((c) => getCropDisplayName(c, profile.language))
     .join(', ');
+  const roles = profile.modes ?? ['crops'];
+  const livestock = (profile.livestockProfiles ?? []).filter(g => !g.archivedAt)
+    .map(g => `${g.species}: ${g.headcount} animals, purpose=${g.purpose}, housing=${g.housing}`).join(' | ');
 
   const farmSizeLabel = formatFarmSizeLabel(profile.farmSize, profile.farmSizeUnit);
   const inputPrices = priceStore.get();
@@ -91,6 +94,8 @@ export function buildRichSystemContext(profile: FarmProfile, weather: WeatherDat
     `Keep answers concise (3–5 sentences or short bullet points) and easy to understand or listen to aloud. ` +
     `FARMER PROFILE: Province=${profile.province}, District=${profile.district}, Sector=${profile.sector}, Cell=${profile.cell || ''}, Village=${profile.village || ''}. ` +
     `Crops grown=${readableCrops}. ` +
+    `Active farming roles=${roles.join(', ')}. Livestock groups=${livestock || 'none recorded'}. ` +
+    `Tailor advice to the active roles and the question. For livestock questions prioritize animal care, feeding, breeding and production. Recommend a veterinarian for serious symptoms and avoid prescribing drug doses. For crop questions prioritize the recorded crops. Do not invent market prices. ` +
     (farmSizeLabel ? `Farm size=${farmSizeLabel}. ` : '') +
     (cropFinanceLines
       ? `FARM BUDGET & MARKET ESTIMATES (for ${farmSizeLabel}): ${cropFinanceLines}. ` +
@@ -184,6 +189,14 @@ export function getSmartFallbackReply(
   weather: WeatherData
 ): string {
   const q = question.toLowerCase();
+  const livestockQuestion = /livestock|animal|cattle|cow|goat|sheep|pig|poultry|rabbit|milk|egg|veterin|amatungo|inka|ihene|amata|inkoko|bétail|élevage|vache|chèvre|lait|œuf/.test(q);
+  if (livestockQuestion || (profile.modes?.includes('livestock') && !profile.modes.includes('crops'))) {
+    const groups = (profile.livestockProfiles ?? []).filter(g => !g.archivedAt);
+    const count = groups.reduce((n, g) => n + g.headcount, 0);
+    if (profile.language === 'rw') return `Ufite amatungo ${count} mu matsinda yanditswe. Jya uha amatungo amazi meza n’ibiryo bihagije, ukurikirane ubuzima bwayo. Iyo arwaye cyane hamagara veterineri.`;
+    if (profile.language === 'fr') return `Vos groupes comptent ${count} animaux. Vérifiez chaque jour l’eau, la nourriture et les signes de maladie. Contactez un vétérinaire en cas de symptômes graves.`;
+    return `Your recorded groups contain ${count} animals. Check clean water, feed and signs of illness daily. Isolate sick animals and contact a veterinarian for severe symptoms.`;
+  }
   const { district, sector, language } = profile;
   const { temperature, rainChance, rainMm, steadyRainDays } = weather;
   const telemetry = computeFarmTelemetry(district, weather, language);

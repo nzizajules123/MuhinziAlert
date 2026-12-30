@@ -1,4 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
+import { flushProfile, queueProfile } from '@/services/profileSync';
+import { isOnline, onReconnect } from '@/services/connectivity';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { subscribeToSms } from '@/services/backend';
@@ -8,7 +11,6 @@ import {
   fetchFirebaseAlerts,
   isFirebaseConfigured,
   registerUssdFarmerInFirebase,
-  saveFarmerToFirebase,
 } from '@/services/firebase';
 import { buildForecastAlerts } from '@/services/forecastAlerts';
 import { resetToolData } from '@/services/toolData';
@@ -89,7 +91,7 @@ interface AppContextValue {
   isSpeaking: boolean;
   speakText: (text: string) => void;
   stopSpeaking: () => void;
-  updateProfile: (patch: Partial<FarmProfile>) => Promise<{ synced: boolean; error?: string }>;
+  updateProfile: (patch: Partial<FarmProfile>, options?: { deferSync?: boolean }) => Promise<{ synced: boolean; error?: string }>;
   completeOnboarding: (patch?: Partial<FarmProfile>) => Promise<{ synced: boolean; error?: string }>;
   syncUssdRegistration: (phoneNumber: string) => Promise<{ synced: boolean; docId: string; error?: string }>;
   refreshWeatherAndAlerts: () => Promise<void>;
@@ -236,26 +238,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isHydrated) {
-      refreshWeatherAndAlerts();
+      void Promise.resolve().then(refreshWeatherAndAlerts).catch(() => undefined);
     }
   }, [isHydrated, refreshWeatherAndAlerts]);
 
   // ---------- Profile ----------
 
-  const persistProfile = useCallback(async (next: FarmProfile) => {
+  const persistProfile = useCallback(async (next: FarmProfile, deferSync = false) => {
     setProfile(next);
     await AsyncStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(next));
-    return saveFarmerToFirebase(next);
+    await queueProfile(next);
+    if (deferSync || !isOnline()) {
+      if (isOnline()) flushProfile().catch(() => undefined);
+      return { synced: false, docId: next.id };
+    }
+    return { synced: await flushProfile(), docId: next.id };
   }, []);
 
+  useEffect(() => {
+    if (!isHydrated) return;
+    const retry = () => { if (isOnline()) flushProfile().catch(() => undefined); };
+    retry();
+    const unsubscribe = onReconnect(retry);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') retry(); });
+    const timer = setInterval(retry, 60000);
+    return () => { unsubscribe(); subscription.remove(); clearInterval(timer); };
+  }, [isHydrated]);
+
   const updateProfile = useCallback(
-    async (patch: Partial<FarmProfile>) => {
+    async (patch: Partial<FarmProfile>, options?: { deferSync?: boolean }) => {
       const next: FarmProfile = {
         ...profile,
         ...patch,
         updatedAt: new Date().toISOString(),
       };
-      const res = await persistProfile(next);
+      const res = await persistProfile(next, options?.deferSync);
       // SMS just turned on (or number changed while on): the backend sends a welcome SMS.
       const smsTurnedOn = patch.smsEnabled === true && !profile.smsEnabled;
       const numberChanged = patch.phoneNumber !== undefined && patch.phoneNumber !== profile.phoneNumber;

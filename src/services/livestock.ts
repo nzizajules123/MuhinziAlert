@@ -91,9 +91,9 @@ export const AI_VET_DISCLAIMER: Record<LanguageCode, string> = {
 
 export function calculateDailyRation(profile: LivestockProfile, weather?: WeatherData) {
   const spec = LIVESTOCK_SPECS[profile.species];
-  const count = Math.max(1, profile.headcount || 1);
+  const count = Math.max(0, profile.headcount || 0);
   const drySpell =
-    weather && weather.forecast.slice(0, 4).every((d) => d.rainChance < 25);
+    weather && weather.forecast.length > 0 && weather.forecast.slice(0, 4).every((d) => d.rainChance < 25);
   const hotDay = weather && weather.temperature >= 26;
   const waterMultiplier = drySpell || hotDay ? 1.2 : 1;
 
@@ -137,7 +137,7 @@ export function buildLivestockAlerts(
       createdAt: now,
     });
   }
-  const drySpell = weather.forecast.slice(0, 4).every((d) => d.rainChance < 25);
+  const drySpell = weather.forecast.length > 0 && weather.forecast.slice(0, 4).every((d) => d.rainChance < 25);
   if (drySpell) {
     alerts.push({
       id: `livestock-dry-${district}-${weather.forecast[0]?.date ?? ''}`,

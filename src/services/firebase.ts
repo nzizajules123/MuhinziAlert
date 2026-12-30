@@ -6,6 +6,7 @@ import {
   Firestore,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
   orderBy,
   query,
@@ -15,6 +16,7 @@ import {
 } from 'firebase/firestore';
 
 import { AlertItem, CropId, FarmProfile, LanguageCode } from '@/types/app';
+import { Platform } from 'react-native';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -41,7 +43,9 @@ export function getDb(): Firestore | null {
     appInstance = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
   }
   if (!dbInstance) {
-    dbInstance = getFirestore(appInstance);
+    dbInstance = Platform.OS === 'web'
+      ? initializeFirestore(appInstance, { experimentalForceLongPolling: true })
+      : getFirestore(appInstance);
   }
   return dbInstance;
 }

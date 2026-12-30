@@ -295,7 +295,7 @@ export default function FarmSetupScreen() {
         village,
         modes: selectedModes,
         crops: selectedCrops,
-        livestockProfiles: selectedModes.includes('livestock') ? livestockProfiles : [],
+        livestockProfiles,
         treePlots: selectedModes.includes('trees') ? treePlots : [],
         farmSize: parsedFarmSize,
         farmSizeUnit: parsedFarmSize ? farmSizeUnit : undefined,
@@ -477,18 +477,19 @@ export default function FarmSetupScreen() {
             </View>
             {livestockProfiles.length > 0 && (
               <View style={styles.customChipsRow}>
-                {livestockProfiles.map((lp) => (
+                {livestockProfiles.filter(lp => !lp.archivedAt).map((lp) => (
                   <View key={lp.id} style={styles.customChip}>
                     <Text style={styles.customChipText}>
                       {LIVESTOCK_SPECS[lp.species].label[lang]} · {lp.headcount}
                     </Text>
-                    <Pressable
+                    {!profile.livestockLedger?.animals.some(a => a.groupId === lp.id) &&
+                      !profile.livestockLedger?.events.some(e => e.groupId === lp.id) && <Pressable
                       onPress={() =>
                         setLivestockProfiles((prev) => prev.filter((x) => x.id !== lp.id))
                       }
                       hitSlop={8}>
                       <X size={14} color={Colors.primaryDark} strokeWidth={2.6} />
-                    </Pressable>
+                    </Pressable>}
                   </View>
                 ))}
               </View>
