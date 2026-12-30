@@ -2,7 +2,13 @@
   "expo": {
     "name": "MuhinziAlert",
     "slug": "muhinzialert",
-    "version": "1.0.3",
+    "version": "1.0.4",
+    "runtimeVersion": { "policy": "fingerprint" },
+    "updates": {
+      "url": "https://u.expo.dev/d02b893a-1f93-4aae-b79f-8a65ffa7f211",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "muhinzialert",
@@ -28,13 +34,14 @@
         "android.permission.FOREGROUND_SERVICE_MICROPHONE"
       ],
       "package": "com.muhinzialert",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withFarmWidget",
       "expo-router",
       [
         "expo-splash-screen",

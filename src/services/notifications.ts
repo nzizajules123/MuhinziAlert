@@ -1,5 +1,5 @@
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import * as Notifications from './nativeNotifications';
+import { AndroidImportance } from './nativeNotifications';
 import { Platform } from 'react-native';
 
 import { backendJson } from '@/services/backend';
@@ -238,17 +238,14 @@ export async function registerFcmPushToken(profile: Pick<FarmProfile, 'district'
     const device = await getInstallId();
     const res = await backendJson<{ ok?: boolean }>(
       '/push/register',
-      {
-        method: 'POST',
-        body: JSON.stringify({
+        {
           device,
           token,
           district: profile.district,
           crops: profile.crops,
           language: profile.language,
           platform: Platform.OS,
-        }),
-      },
+        },
       12000
     );
     if (res?.ok) {

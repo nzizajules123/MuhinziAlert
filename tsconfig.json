@@ -17,5 +17,5 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["admin-dashboard"]
+  "exclude": ["admin-dashboard", "vite.config.ts"]
 }

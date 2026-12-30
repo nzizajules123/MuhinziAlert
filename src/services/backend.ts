@@ -3,7 +3,7 @@
  * Live voice tokens and SMS go through it so no secret keys ship in the app.
  */
 
-const DEFAULT_BACKEND = 'https://muhinzialert-ussd-production.up.railway.app';
+const DEFAULT_BACKEND = 'https://muhinzialert-production.up.railway.app';
 
 export const BACKEND_URL = (process.env.EXPO_PUBLIC_BACKEND_URL?.trim() || DEFAULT_BACKEND).replace(/\/+$/, '');
 const APP_KEY = process.env.EXPO_PUBLIC_APP_KEY?.trim() ?? '';

@@ -5,6 +5,7 @@
   },
   "build": {
     "production": {
+      "channel": "production",
       "distribution": "internal",
       "environment": "production",
       "credentialsSource": "local",
@@ -13,6 +14,7 @@
       }
     },
     "apk-cloud": {
+      "channel": "production",
       "distribution": "internal",
       "environment": "production",
       "credentialsSource": "remote",

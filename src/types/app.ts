@@ -22,6 +22,46 @@ export interface LivestockProfile {
   pregnantOrLactating?: number;
   housing: LivestockHousing;
   notes?: string;
+  name?: string;
+  location?: string;
+  /** Animals from older aggregate records that have not yet been individually identified. */
+  unregisteredCount?: number;
+  archivedAt?: string;
+}
+
+export type AnimalSex = 'female' | 'male' | 'unknown';
+export interface LivestockAnimal {
+  id: string;
+  tag: string;
+  species: LivestockSpecies;
+  breed?: string;
+  sex: AnimalSex;
+  birthDate?: string;
+  estimatedAgeMonths?: number;
+  damId?: string;
+  groupId?: string;
+  archivedAt?: string;
+}
+
+export type LivestockEventKind = 'health' | 'vaccination' | 'deworming' | 'treatment' | 'vet' | 'feeding' | 'weight' | 'mating' | 'pregnancy' | 'birth' | 'milk' | 'eggs' | 'meat' | 'feedExpense' | 'vetExpense' | 'purchase' | 'sale' | 'groupTransfer' | 'animalArchive' | 'groupArchive';
+export interface LivestockEvent {
+  id: string;
+  kind: LivestockEventKind;
+  date: string;
+  animalId?: string;
+  groupId?: string;
+  notes?: string;
+  quantity?: number;
+  amount?: number;
+  dueDate?: string;
+  completed?: boolean;
+  scheduled?: boolean;
+  fromGroupId?: string;
+  toGroupId?: string;
+}
+export interface LivestockLedger {
+  animals: LivestockAnimal[];
+  events: LivestockEvent[];
 }
 
 export type TreeSpecies =
@@ -59,6 +99,7 @@ export interface FarmProfile {
   /** Enabled farm modes; omitted profiles automatically default to ['crops'] */
   modes?: FarmMode[];
   livestockProfiles?: LivestockProfile[];
+  livestockLedger?: LivestockLedger;
   treePlots?: TreePlot[];
   /** Total farm / plot size used for input, budget & AI calculations */
   farmSize?: number;

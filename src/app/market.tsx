@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Chip, ChipRow, EmptyState, OfflineBanner, ScreenHeader, useToolStyles } from '@/components/muhinzi/ToolKit';
+import { LivestockMarket } from '@/components/muhinzi/LivestockMarket';
 import { Card, Pill } from '@/components/ui/primitives';
 import { Radius, Spacing } from '@/constants/colors';
 import { getCropDisplayName } from '@/constants/i18n';
@@ -33,6 +34,8 @@ export default function MarketScreen() {
   const [loading, setLoading] = useState(true);
 
   const [reload, setReload] = useState(0);
+  const [domain, setDomain] = useState<'crops' | 'livestock'>(() =>
+    profile.modes?.includes('livestock') && !profile.modes.includes('crops') ? 'livestock' : 'crops');
 
   useEffect(() => {
     let active = true;
@@ -63,6 +66,11 @@ export default function MarketScreen() {
         contentContainerStyle={ts.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={load} tintColor={Colors.primary} />}>
+        <ChipRow>
+          <Chip label={lang === 'rw' ? 'Ibihingwa' : lang === 'fr' ? 'Cultures' : 'Crops'} selected={domain === 'crops'} onPress={() => setDomain('crops')} />
+          <Chip label={lang === 'rw' ? 'Amatungo' : lang === 'fr' ? 'Bétail' : 'Livestock'} selected={domain === 'livestock'} onPress={() => setDomain('livestock')} />
+        </ChipRow>
+        {domain === 'livestock' ? <LivestockMarket lang={lang} district={profile.district} /> : <>
         <ChipRow>
           {crops.map((c) => (
             <Chip key={c} label={getCropDisplayName(c, lang)} selected={c === crop} onPress={() => setCrop(c)} />
@@ -96,6 +104,7 @@ export default function MarketScreen() {
             {fromCache && savedAt ? `\n${fill(text.savedCopy, { date: savedAt.slice(0, 10) })}` : ''}
           </Text>
         )}
+        </>}
       </ScrollView>
     </SafeAreaView>
   );

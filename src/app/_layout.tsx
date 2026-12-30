@@ -1,7 +1,8 @@
 // Must load first so the background task is defined in global scope.
 import '@/services/backgroundSync';
 
-import * as Notifications from 'expo-notifications';
+import * as Notifications from '@/services/nativeNotifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,6 +10,7 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { InstallAppToast } from '@/components/muhinzi/InstallAppToast';
+import { WelcomeBack } from '@/components/muhinzi/WelcomeBack';
 import { OfflineQueueRunner } from '@/components/muhinzi/OfflineQueueRunner';
 import { WeatherNotificationCard } from '@/components/muhinzi/WeatherNotificationCard';
 import { AppProvider, useApp } from '@/context/AppContext';
@@ -25,7 +27,7 @@ function useNotificationNavigation() {
     if (!notificationsSupported) return;
     let active = true;
 
-    const open = (response: Notifications.NotificationResponse | null) => {
+    const open = (response: NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
       if (active && typeof url === 'string') {
         router.push(url as never);
@@ -85,6 +87,7 @@ function ThemedStack() {
       <WeatherNotificationCard />
       <OfflineQueueRunner />
       <InstallAppToast />
+      <WelcomeBack />
     </>
   );
 }
