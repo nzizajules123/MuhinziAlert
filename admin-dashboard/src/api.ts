@@ -1,6 +1,6 @@
 /** Talks to the MuhinziAlert backend's /admin routes with the signed-in session. */
 
-export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
+export const API_URL = (import.meta.env.VITE_API_URL?.trim() || 'https://muhinzialert-production.up.railway.app').replace(/\/+$/, '')
 
 const TOKEN_KEY = 'muhinzi_admin_token'
 
