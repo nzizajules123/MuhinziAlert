@@ -5,6 +5,8 @@ import { Card } from '../ui/primitives';
 import { fetchLivestockPrices, LivestockPrice } from '../../services/livestockMarket';
 import { LanguageCode } from '../../types/app';
 
+const currentTime = Date.now();
+
 export function LivestockMarket({ lang, district }: { lang: LanguageCode; district: string }) {
   const ts = useToolStyles();
   const [products, setProducts] = useState<LivestockPrice[]>([]);
@@ -29,7 +31,7 @@ export function LivestockMarket({ lang, district }: { lang: LanguageCode; distri
       <Text style={ts.h3}>{p.label[lang]}</Text>
       <Text style={ts.body}>{p.refPrice === null ? '—' : p.refPrice.toLocaleString()} RWF / {p.unit}</Text>
       <Text style={ts.muted}>{p.estimated ? label('Reference estimate', 'Ikigereranyo', 'Estimation indicative') : p.market + ' · ' + p.month + ' · WFP'}</Text>
-      {p.month && Date.now() - Date.parse(p.month + '-01') > 183 * 86400000 && <Text style={ts.muted}>{label('Historical price', 'Igiciro cyo mu gihe cyashize', 'Prix historique')}</Text>}
+      {p.month && currentTime - Date.parse(p.month + '-01') > 183 * 86400000 && <Text style={ts.muted}>{label('Historical price', 'Igiciro cyo mu gihe cyashize', 'Prix historique')}</Text>}
     </Card>)}
     <Button label={label('Refresh', 'Ongera urebe', 'Actualiser')} variant="soft" onPress={() => { setLoading(true); setReload(n => n + 1); }} />
   </>;
