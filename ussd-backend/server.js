@@ -400,6 +400,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ---------- Crop market prices ----------
+  if (req.method === 'GET' && url === '/market/livestock') {
+    if (!rateLimit(req, 'livestock-market', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
+    try {
+      const data = await marketPrices.getLivestockPrices(String(params.get('district') || '').slice(0, 40));
+      return sendJson(res, 200, data);
+    } catch {
+      return sendJson(res, 503, { error: 'WFP prices unavailable' });
+    }
+  }
   if (req.method === 'GET' && url === '/market/prices') {
     if (!checkAppKey(req)) return sendJson(res, 401, { error: 'unauthorized' });
     if (!rateLimit(req, 'market', 60, 10 * 60 * 1000)) return sendJson(res, 429, { error: 'slow down' });
