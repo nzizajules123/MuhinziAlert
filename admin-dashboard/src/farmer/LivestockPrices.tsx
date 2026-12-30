@@ -47,6 +47,7 @@ export function LivestockPrices({ district, language }: { district: string; lang
         <h3 className="font-semibold">{p.label[language]}</h3>
         <p className="mt-2 text-xl font-bold text-emerald-700 dark:text-emerald-400">{p.refPrice.toLocaleString()} RWF / {p.unit === 'animal' ? label('animal', 'itungo', 'animal') : p.unit === 'egg' ? label('egg', 'igi', 'œuf') : p.unit}</p>
         <p className="mt-1 text-xs text-stone-500">{p.market} · {p.month} · WFP</p>
+        {Date.now() - Date.parse(p.month + '-01') > 183 * 86400000 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{label('Historical price', 'Igiciro cyo mu gihe cyashize', 'Prix historique')}</p>}
       </article>)}
     </div>}
   </section>
